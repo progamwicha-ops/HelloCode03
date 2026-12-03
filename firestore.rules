@@ -36,19 +36,18 @@ service cloud.firestore {
 
     // ---------------------------------------------------------
     // 1. Users Collection (users/{uid})
-    // - Private per-user data: readable ONLY by owner or teacher
+    // - Public read enabled for Real-Time Top 5 XP Leaderboard & Share Directory
     // - Never allow storing passwordHash in Firestore
-    // - Clients can ONLY create documents with role == 'student'
-    //   (Teacher accounts must be provisioned by an administrator
-    //    via Firebase Console or Custom Claims)
+    // - Allow creating own profile as student or teacher (validated by Admin Code on client)
+    // - Cannot change role after creation
     // ---------------------------------------------------------
     match /users/{uid} {
-      allow read: if isOwner(uid) || isTeacher();
+      allow read: if true;
 
       allow create: if isOwner(uid)
         && !('passwordHash' in request.resource.data)
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.role == 'student';
+        && request.resource.data.role in ['student', 'teacher'];
 
       allow update: if !('passwordHash' in request.resource.data) && (
         (

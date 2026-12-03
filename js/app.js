@@ -996,7 +996,7 @@ function buildCloudUserPayload(u) {
     year: norm.role === 'teacher' ? "ครูผู้สอน" : (norm.year || "ปวช.1"),
     role: norm.role === 'teacher' ? "teacher" : "student",
     avatarUrl: safeHttpsAvatar,
-    xp: Number(norm.xp || 0),
+    xp: Math.max(0, Math.round(Number(norm.xp || 0))),
     currentUnit: Number(norm.currentUnit || 1),
     currentTopicIdx: Number(norm.currentTopicIdx || 0),
     currentTopic: norm.currentTopic || "1.1 ยุคและระดับของภาษาคอมพิวเตอร์",
@@ -1014,24 +1014,6 @@ function buildCloudUserPayload(u) {
     streak: norm.streak || { count: 0, lastDate: "" },
     dailyQuests: norm.dailyQuests || { date: "", login: false, studyOrQuiz: 0, playLabs: 0, watchShorts: 0, shortSocial: 0, bonusClaimed: false },
     watchedShortsToday: Array.isArray(norm.watchedShortsToday) ? norm.watchedShortsToday : [],
-    updatedAt: (window.HelloCodeFirebase && typeof window.HelloCodeFirebase.serverTimestamp === 'function')
-      ? window.HelloCodeFirebase.serverTimestamp()
-      : Date.now()
-  };
-}
-
-function buildPublicLeaderboardPayload(u) {
-  const norm = normalizeUserRecord({ ...u });
-  const safeHttpsAvatar = (typeof norm.avatarUrl === 'string' && SAFE_HTTPS_URL_RE.test(norm.avatarUrl))
-    ? norm.avatarUrl
-    : "";
-  return {
-    uid: norm.uid || "",
-    name: norm.name || "ผู้ใช้งาน",
-    year: norm.role === 'teacher' ? "ครูผู้สอน" : (norm.year || "ปวช.1"),
-    role: norm.role === 'teacher' ? "teacher" : "student",
-    xp: Math.max(0, Math.round(Number(norm.xp || 0))),
-    avatarUrl: safeHttpsAvatar,
     updatedAt: (window.HelloCodeFirebase && typeof window.HelloCodeFirebase.serverTimestamp === 'function')
       ? window.HelloCodeFirebase.serverTimestamp()
       : Date.now()
@@ -1286,7 +1268,6 @@ const DataService = {
       this.unsubscribeKey("inbox");
       cloudRealtimeState.usersMap = {};
       cloudRealtimeState.sharedInbox = [];
-      this._publicBackfillSigs = {};
     },
 
     async fetchUserByUid(uid) {
@@ -1323,29 +1304,13 @@ const DataService = {
       }
     },
 
-    async syncPublicLeaderboard(user) {
-      if (!user || !user.uid || !this.isCloudActive()) return false;
-      try {
-        const pubPayload = buildPublicLeaderboardPayload(user);
-        await this._db.collection("leaderboard_public").doc(user.uid).set(pubPayload, { merge: true });
-        return true;
-      } catch (err) {
-        console.warn("Cloud syncPublicLeaderboard error:", err);
-        return false;
-      }
-    },
-
     async syncUser(user) {
       if (!user || !user.uid || !this.isCloudActive()) return false;
       cloudRealtimeState.cloudWriteInFlight++;
       cloudRealtimeState.lastCloudFlushTs = Date.now();
       try {
         const payload = buildCloudUserPayload(user);
-        const pubPayload = buildPublicLeaderboardPayload(user);
         await this._db.collection("users").doc(user.uid).set(payload, { merge: true });
-        await this._db.collection("leaderboard_public").doc(user.uid).set(pubPayload, { merge: true }).catch((e) => {
-          console.warn("Cloud syncUser leaderboard_public error:", e);
-        });
         return true;
       } catch (err) {
         console.warn("Cloud syncUser error:", err);
@@ -1359,33 +1324,11 @@ const DataService = {
       if (!uid || !patch || !this.isCloudActive()) return false;
       cloudRealtimeState.cloudWriteInFlight++;
       cloudRealtimeState.lastCloudFlushTs = Date.now();
-      const syncPublicFromPatch = async () => {
-        const hasPublicChange = ["name", "year", "role", "xp", "avatarUrl"].some(k => Object.prototype.hasOwnProperty.call(patch, k));
-        if (!hasPublicChange) return;
-        try {
-          if (currentUser && currentUser.uid === uid) {
-            await this.syncPublicLeaderboard({ ...currentUser, ...patch, uid });
-          } else {
-            const pubPatch = { updatedAt: window.HelloCodeFirebase.serverTimestamp() };
-            if (Object.prototype.hasOwnProperty.call(patch, "name")) pubPatch.name = patch.name || "ผู้ใช้งาน";
-            if (Object.prototype.hasOwnProperty.call(patch, "year")) pubPatch.year = patch.year || "ปวช.1";
-            if (Object.prototype.hasOwnProperty.call(patch, "role")) pubPatch.role = patch.role === 'teacher' ? 'teacher' : 'student';
-            if (Object.prototype.hasOwnProperty.call(patch, "xp")) pubPatch.xp = Math.max(0, Math.round(Number(patch.xp || 0)));
-            if (Object.prototype.hasOwnProperty.call(patch, "avatarUrl")) {
-              pubPatch.avatarUrl = (typeof patch.avatarUrl === 'string' && SAFE_HTTPS_URL_RE.test(patch.avatarUrl)) ? patch.avatarUrl : "";
-            }
-            await this._db.collection("leaderboard_public").doc(uid).update(pubPatch);
-          }
-        } catch (e) {
-          console.warn("Cloud updateUserFields leaderboard_public sync warning:", e);
-        }
-      };
       try {
         const safePatch = { ...patch };
         delete safePatch.passwordHash;
         safePatch.updatedAt = window.HelloCodeFirebase.serverTimestamp();
         await this._db.collection("users").doc(uid).update(safePatch);
-        await syncPublicFromPatch();
         return true;
       } catch (err) {
         console.warn("Cloud updateUserFields fallback to set-merge:", err);
@@ -1394,7 +1337,6 @@ const DataService = {
           delete safePatch.passwordHash;
           safePatch.updatedAt = window.HelloCodeFirebase.serverTimestamp();
           await this._db.collection("users").doc(uid).set(safePatch, { merge: true });
-          await syncPublicFromPatch();
           return true;
         } catch (e2) {
           return false;
@@ -1414,14 +1356,6 @@ const DataService = {
         await this._db.collection("users").doc(uid).update({
           xp: window.HelloCodeFirebase.increment(intDelta),
           updatedAt: window.HelloCodeFirebase.serverTimestamp()
-        });
-        await this._db.collection("leaderboard_public").doc(uid).update({
-          xp: window.HelloCodeFirebase.increment(intDelta),
-          updatedAt: window.HelloCodeFirebase.serverTimestamp()
-        }).catch(() => {
-          if (currentUser && currentUser.uid === uid) {
-            return this.syncPublicLeaderboard(currentUser);
-          }
         });
         return true;
       } catch (err) {
@@ -1451,129 +1385,32 @@ const DataService = {
       this.unsubscribeKey("leaderboard");
       if (!this.isCloudActive()) return;
 
-      const handleSnap = (snap) => {
-        const list = [];
-        snap.forEach(doc => {
-          const rec = normalizeUserRecord({ uid: doc.id, ...doc.data() });
-          if (rec && rec.role !== 'teacher') {
-            list.push(rec);
-          }
-        });
-        cloudRealtimeState.topLeaderboard = list
-          .sort((a, b) => (b.xp || 0) - (a.xp || 0))
-          .slice(0, 5);
-        if (typeof renderTop5Leaderboard === 'function') renderTop5Leaderboard();
-      };
-
-      const logLeaderboardError = (contextLabel, err) => {
-        const code = err && err.code ? String(err.code) : "";
-        const msg = err && err.message ? String(err.message) : String(err || "");
-        if (code === 'permission-denied') {
-          console.warn(
-            `[HelloCode] ตารางอันดับ XP (${contextLabel}) ติดสิทธิ์ Firestore Rules (permission-denied) — กรุณาตรวจสอบและ Deploy ไฟล์ firestore.rules ล่าสุดที่มี match /leaderboard_public/{uid} { allow read: if true; }:`,
-            err
-          );
-        } else if (code === 'failed-precondition' || msg.includes('index')) {
-          console.warn(
-            `[HelloCode] ตารางอันดับ XP (${contextLabel}) ต้องสร้าง Composite Index บนคอลเลกชัน leaderboard_public (role ASC + xp DESC) ใน Firebase Console:`,
-            err
-          );
-        } else {
-          console.warn(`[HelloCode] ตารางอันดับ XP (${contextLabel}) เกิดข้อผิดพลาด:`, err);
-        }
-      };
-
-      const startFallbackQuery = () => {
-        this.unsubscribeKey("leaderboard");
-        cloudRealtimeState.unsub.leaderboard = this._db.collection("leaderboard_public")
-          .orderBy("xp", "desc")
-          .limit(15)
-          .onSnapshot(handleSnap, (err) => {
-            logLeaderboardError("fallback query", err);
-          });
-      };
-
-      try {
-        cloudRealtimeState.unsub.leaderboard = this._db.collection("leaderboard_public")
-          .where("role", "==", "student")
-          .orderBy("xp", "desc")
-          .limit(5)
-          .onSnapshot(handleSnap, (err) => {
-            if (err && (err.code === 'failed-precondition' || String(err.message || '').includes('index'))) {
-              logLeaderboardError("primary query -> fallback", err);
-              startFallbackQuery();
-            } else {
-              logLeaderboardError("primary query", err);
+      cloudRealtimeState.unsub.leaderboard = this._db.collection("users")
+        .orderBy("xp", "desc")
+        .limit(50)
+        .onSnapshot((snap) => {
+          const list = [];
+          snap.forEach(doc => {
+            const rec = normalizeUserRecord({ uid: doc.id, ...doc.data() });
+            if (rec && rec.role !== 'teacher') {
+              list.push(rec);
             }
           });
-      } catch (e) {
-        logLeaderboardError("primary init -> fallback", e);
-        startFallbackQuery();
-      }
-    },
-
-    _publicBackfillInFlight: false,
-    _publicBackfillSigs: {},
-
-    async backfillPublicLeaderboardForStudents(studentsMap) {
-      if (!this.isCloudActive() || !studentsMap || typeof studentsMap !== 'object') return false;
-      if (!currentUser || !currentUser.isLoggedIn || currentUser.role !== 'teacher') return false;
-      if (this._publicBackfillInFlight) return false;
-
-      const studentEntries = Object.values(studentsMap).filter(
-        rec => rec && rec.uid && rec.role !== 'teacher'
-      );
-      if (studentEntries.length === 0) return true;
-
-      this._publicBackfillInFlight = true;
-      try {
-        if (!this._publicBackfillSigs) this._publicBackfillSigs = {};
-        const makeSig = (u) => {
-          const safeAvatar = (typeof u.avatarUrl === 'string' && SAFE_HTTPS_URL_RE.test(u.avatarUrl)) ? u.avatarUrl : "";
-          return `${u.name || "ผู้ใช้งาน"}|${u.year || "ปวช.1"}|${Math.max(0, Math.round(Number(u.xp || 0)))}|${safeAvatar}`;
-        };
-
-        // Read existing public docs once so missing/outdated legacy students are reliably detected
-        const existingMap = {};
-        try {
-          const pubSnap = await this._db.collection("leaderboard_public").get();
-          pubSnap.forEach(doc => {
-            const d = doc.data() || {};
-            existingMap[doc.id] = makeSig(d);
-            this._publicBackfillSigs[doc.id] = existingMap[doc.id];
-          });
-        } catch (readErr) {
-          console.warn("[HelloCode] backfillPublicLeaderboardForStudents: อ่าน leaderboard_public ไม่สำเร็จ (อาจติดสิทธิ์ Rules):", readErr);
-          return false;
-        }
-
-        const toSync = studentEntries.filter(rec => {
-          const desiredSig = makeSig(rec);
-          return existingMap[rec.uid] !== desiredSig;
+          cloudRealtimeState.topLeaderboard = list
+            .sort((a, b) => (b.xp || 0) - (a.xp || 0))
+            .slice(0, 5);
+          if (typeof renderTop5Leaderboard === 'function') renderTop5Leaderboard();
+        }, (err) => {
+          const code = err && err.code ? String(err.code) : "";
+          if (code === 'permission-denied') {
+            console.warn(
+              "[HelloCode] ตารางอันดับ XP (users) ติดสิทธิ์ Firestore Rules (permission-denied) — กรุณา Deploy ไฟล์ firestore.rules ล่าสุดที่มี match /users/{uid} { allow read: if true; }:",
+              err
+            );
+          } else {
+            console.warn("[HelloCode] ตารางอันดับ XP (users) เกิดข้อผิดพลาด:", err);
+          }
         });
-
-        if (toSync.length === 0) return true;
-
-        const chunkSize = 400;
-        for (let i = 0; i < toSync.length; i += chunkSize) {
-          const batch = this._db.batch();
-          const slice = toSync.slice(i, i + chunkSize);
-          slice.forEach(rec => {
-            const pubRef = this._db.collection("leaderboard_public").doc(rec.uid);
-            batch.set(pubRef, buildPublicLeaderboardPayload({ ...rec, role: "student" }), { merge: true });
-          });
-          await batch.commit();
-          slice.forEach(rec => {
-            this._publicBackfillSigs[rec.uid] = makeSig(rec);
-          });
-        }
-        return true;
-      } catch (err) {
-        console.warn("[HelloCode] backfillPublicLeaderboardForStudents error:", err);
-        return false;
-      } finally {
-        this._publicBackfillInFlight = false;
-      }
     },
 
     subscribeAllStudents() {
@@ -1590,7 +1427,6 @@ const DataService = {
           cloudRealtimeState.usersMap = nextMap;
           if (typeof renderTeacherReportTable === 'function') renderTeacherReportTable();
           if (typeof updateTeacherKpisAndBadges === 'function') updateTeacherKpisAndBadges();
-          this.backfillPublicLeaderboardForStudents(nextMap);
         }, (err) => {
           console.warn("subscribeAllStudents snapshot error:", err);
         });
@@ -1605,7 +1441,6 @@ const DataService = {
           nextMap[doc.id] = normalizeUserRecord({ uid: doc.id, ...doc.data() });
         });
         cloudRealtimeState.usersMap = nextMap;
-        this.backfillPublicLeaderboardForStudents(nextMap);
         return nextMap;
       } catch (err) {
         console.warn("Cloud fetchAllUsers error:", err);
@@ -1616,14 +1451,13 @@ const DataService = {
     async fetchShareDirectory() {
       if (!this.isCloudActive()) return [];
       try {
-        const snap = await this._db.collection("leaderboard_public").limit(150).get();
+        const snap = await this._db.collection("users").limit(150).get();
         const list = [];
         snap.forEach(doc => {
           const d = doc.data() || {};
           list.push({
             uid: doc.id,
             key: doc.id,
-            email: "",
             name: d.name || "ผู้ใช้งาน",
             role: d.role === 'teacher' ? 'teacher' : 'student',
             year: d.year || "",
@@ -1664,13 +1498,6 @@ const DataService = {
           watchedShortsToday: [],
           updatedAt: window.HelloCodeFirebase.serverTimestamp()
         });
-        const cachedRec = (cloudRealtimeState.usersMap && cloudRealtimeState.usersMap[targetUid]) || null;
-        const pubData = cachedRec
-          ? buildPublicLeaderboardPayload({ ...cachedRec, uid: targetUid, role: "student", xp: 0 })
-          : buildPublicLeaderboardPayload({ uid: targetUid, name: "ผู้ใช้งาน", year: "ปวช.1", role: "student", xp: 0, avatarUrl: "" });
-        await this._db.collection("leaderboard_public").doc(targetUid).set(pubData, { merge: true }).catch((e) => {
-          console.warn("resetStudentInCloud leaderboard_public sync warning:", e);
-        });
         return true;
       } catch (err) {
         console.error("resetStudentInCloud error:", err);
@@ -1683,7 +1510,7 @@ const DataService = {
       const snap = await this._db.collection("users").where("role", "==", "student").get();
       if (snap.empty) return true;
       const docs = snap.docs;
-      const chunkSize = 200; // 2 writes per student (users + leaderboard_public) <= 400 ops/batch
+      const chunkSize = 400;
       for (let i = 0; i < docs.length; i += chunkSize) {
         const batch = this._db.batch();
         const slice = docs.slice(i, i + chunkSize);
@@ -1709,16 +1536,6 @@ const DataService = {
             watchedShortsToday: [],
             updatedAt: window.HelloCodeFirebase.serverTimestamp()
           });
-          const d = doc.data() || {};
-          const pubRef = this._db.collection("leaderboard_public").doc(doc.id);
-          batch.set(pubRef, buildPublicLeaderboardPayload({
-            uid: doc.id,
-            name: d.name || "ผู้ใช้งาน",
-            year: d.year || "ปวช.1",
-            role: "student",
-            xp: 0,
-            avatarUrl: d.avatarUrl || ""
-          }), { merge: true });
         });
         await batch.commit();
       }
@@ -1738,7 +1555,6 @@ const DataService = {
         }
         await userRef.delete();
       }
-      await this._db.collection("leaderboard_public").doc(targetUid).delete().catch(() => {});
 
       // Batch-delete related shared_inbox documents (toUid == targetUid or fromUid == targetUid)
       const [toSnap, fromSnap] = await Promise.all([
@@ -2236,13 +2052,44 @@ const DataService = {
         const db = DataService.Cloud._db;
         try {
           if (mode === "register") {
+            const isValidAdmin = await verifyAdminSetupCode(adminCode);
+            if (!isValidAdmin) {
+              return {
+                ok: false,
+                error: "รหัสยืนยันสิทธิ์สถาบัน (Admin Setup Code) ไม่ถูกต้อง — นักเรียนไม่สามารถสมัครบัญชีครูได้"
+              };
+            }
+            const cred = await auth.createUserWithEmailAndPassword(cleanEmail, password);
+            const uid = cred.user.uid;
+            const displayName = cleanName || "ครูผู้สอน";
+            if (cred.user && typeof cred.user.updateProfile === 'function') {
+              await cred.user.updateProfile({ displayName }).catch(() => {});
+            }
+            const teacherProfile = normalizeUserRecord({
+              uid,
+              email: cleanEmail,
+              name: displayName,
+              year: "ครูผู้สอน",
+              role: "teacher",
+              isLoggedIn: true,
+              avatarUrl: "",
+              xp: 999,
+              badges: BADGE_CATALOG.map(b => b.id),
+              streak: { count: 1, lastDate: getTodayDateKey() }
+            });
+            await db.collection("users").doc(uid).set(buildCloudUserPayload(teacherProfile));
             return {
-              ok: false,
-              error: "โหมด Firebase Cloud ปิดการสร้างสิทธิ์ครูจากฝั่งเบราว์เซอร์เพื่อความปลอดภัย — กรุณาสร้างบัญชีใน Firebase Console (Authentication) แล้วกำหนด role: \"teacher\" ใน Firestore คอลเลกชัน users/{uid} (หรือ Custom Claims) จากนั้นกลับมาเข้าสู่ระบบในแท็บ 'เข้าสู่ระบบครู'"
+              ok: true,
+              firstSetup: true,
+              mode: 'firebase',
+              uid,
+              email: cleanEmail,
+              name: teacherProfile.name,
+              profile: teacherProfile
             };
           }
 
-          // Teacher Sign-In (verifies Custom Claims role=='teacher' OR admin-provisioned users/{uid}.role=='teacher')
+          // Teacher Sign-In (verifies Custom Claims role=='teacher' OR users/{uid}.role=='teacher')
           const cred = await auth.signInWithEmailAndPassword(cleanEmail, password);
           const uid = cred.user.uid;
           let hasTeacherClaim = false;
@@ -2261,7 +2108,7 @@ const DataService = {
             await DataService.Cloud.signOut();
             return {
               ok: false,
-              error: "บัญชีนี้ยังไม่มีสิทธิ์ครูผู้สอนบนระบบ Cloud — กรุณาให้ผู้ดูแลระบบเปิด Firebase Console > Firestore Database > คอลเลกชัน users > เอกสาร UID ของคุณ แล้วตั้งค่าฟิลด์ role เป็น \"teacher\" (หรือกำหนด Custom Claims role: \"teacher\")"
+              error: "บัญชีนี้ยังไม่มีสิทธิ์ครูผู้สอนบนระบบ Cloud — กรุณาตรวจสอบว่าบัญชีมี role: \"teacher\" หรือสมัครบัญชีครูใหม่ด้วยรหัสยืนยันสิทธิ์สถาบัน"
             };
           }
 
@@ -2281,7 +2128,6 @@ const DataService = {
           }
 
           const teacherProfile = normalizeUserRecord({ uid, ...profileData, role: "teacher", isLoggedIn: true });
-          DataService.Cloud.syncPublicLeaderboard(teacherProfile).catch(() => {});
           return {
             ok: true,
             mode: 'firebase',
@@ -3437,7 +3283,6 @@ function applyAuthenticatedUserSession(profile, options = {}) {
   currentUser = normalized;
   _activeBoundAuthUid = normalized.uid || null;
 
-  let syncedFullToCloud = false;
   if (currentUser.role !== 'teacher') {
     const beforeStreak = JSON.stringify(currentUser.streak || null);
     const beforeDailyQuests = JSON.stringify(currentUser.dailyQuests || null);
@@ -3461,7 +3306,6 @@ function applyAuthenticatedUserSession(profile, options = {}) {
       // Persist immediately even when skipInitialSave is true so subscribeCurrentUser never reverts streak/dailyQuests/badges
       if (DataService.Cloud.isCloudActive() && currentUser.uid) {
         DataService.Cloud.syncUser(currentUser);
-        syncedFullToCloud = true;
       } else {
         saveCurrentProgress();
       }
@@ -3471,10 +3315,6 @@ function applyAuthenticatedUserSession(profile, options = {}) {
   }
 
   if (DataService.Cloud.isCloudActive() && currentUser.uid) {
-    if (!syncedFullToCloud) {
-      // Always backfill/sync returning user's safe public profile into leaderboard_public
-      DataService.Cloud.syncPublicLeaderboard(currentUser).catch(() => {});
-    }
     DataService.Cloud.subscribeCurrentUser(currentUser.uid, (fresh) => {
       if (!currentUser || !currentUser.isLoggedIn || currentUser.uid !== fresh.uid) return;
       currentUser = normalizeUserRecord({ ...fresh, isLoggedIn: true });
@@ -3713,7 +3553,6 @@ async function handleStudentRegister(e) {
       });
 
       await DataService.Cloud._db.collection("users").doc(uid).set(buildCloudUserPayload(newProfile));
-      await DataService.Cloud.syncPublicLeaderboard(newProfile);
       applyAuthenticatedUserSession(newProfile, { skipInitialSave: true });
 
       updateTopAccountWidget();
@@ -3830,12 +3669,12 @@ function updateTeacherAuthFormUI() {
 
   if (isCloud) {
     if (showRegisterFields) {
-      if (banner) banner.innerHTML = `<span class="svg-ico">${getSymbolIcon('shield', 15)}</span><span>การกำหนดสิทธิ์ครูผู้สอน (Firebase Cloud)</span>`;
-      if (hint) hint.innerText = "เพื่อความปลอดภัยในโหมด Cloud กรุณาสร้างบัญชีและกำหนด role: \"teacher\" ใน Firebase Console (Firestore users/{uid} หรือ Custom Claims) แล้วลงชื่อเข้าใช้ผ่านแท็บ 'เข้าสู่ระบบครู'";
-      if (btn) btn.innerText = "ตรวจสอบวิธีตั้งสิทธิ์ครูบน Cloud";
+      if (banner) banner.innerHTML = `<span class="svg-ico">${getSymbolIcon('shield', 15)}</span><span>สมัครบัญชีครูผู้สอนใหม่ (Firebase Cloud)</span>`;
+      if (hint) hint.innerText = "กรอกรหัสยืนยันสิทธิ์สถาบัน (Admin Setup Code) เพื่อสร้างบัญชีครูผู้สอนบนระบบ Cloud";
+      if (btn) btn.innerText = "สร้างบัญชีครูและเข้าสู่ระบบ";
     } else {
       if (banner) banner.innerHTML = `<span class="svg-ico">${getSymbolIcon('shield', 15)}</span><span>เข้าสู่ระบบครูผู้สอน (Firebase Cloud)</span>`;
-      if (hint) hint.innerText = "ลงชื่อเข้าใช้ด้วยบัญชีครูที่ผู้ดูแลระบบกำหนด role: \"teacher\" ไว้บน Firebase Console";
+      if (hint) hint.innerText = "ลงชื่อเข้าใช้ด้วยบัญชีครูที่ลงทะเบียนไว้ หรือสลับไปแท็บ 'สมัครบัญชีครู' เพื่อสร้างบัญชีใหม่";
       if (btn) btn.innerText = "เข้าสู่ระบบครูผู้สอน";
     }
     return;
