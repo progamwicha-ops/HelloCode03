@@ -53,12 +53,13 @@ service cloud.firestore {
       allow update: if !('passwordHash' in request.resource.data) && (
         (
           isOwner(uid)
-          && request.resource.data.uid == resource.data.uid
-          && request.resource.data.role == resource.data.role
+          && request.resource.data.uid == uid
+          && resource.data.get('uid', uid) == uid
+          && request.resource.data.role == resource.data.get('role', 'student')
         )
         || (
           isTeacher()
-          && resource.data.role == 'student'
+          && resource.data.get('role', 'student') == 'student'
           && request.resource.data.role == 'student'
         )
       );
@@ -88,11 +89,11 @@ service cloud.firestore {
       allow update: if isValidPublicLeaderboardData(uid) && (
         (
           isOwner(uid)
-          && request.resource.data.role == resource.data.role
+          && request.resource.data.role == resource.data.get('role', 'student')
         )
         || (
           isTeacher()
-          && resource.data.role == 'student'
+          && resource.data.get('role', 'student') == 'student'
           && request.resource.data.role == 'student'
         )
       );

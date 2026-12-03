@@ -1286,17 +1286,26 @@ const DataService = {
       this.unsubscribeKey("inbox");
       cloudRealtimeState.usersMap = {};
       cloudRealtimeState.sharedInbox = [];
+      this._publicBackfillSigs = {};
     },
 
     async fetchUserByUid(uid) {
-      if (!uid || !this.isCloudActive()) return null;
+      if (!uid || !this.isCloudActive()) {
+        return { status: "error", data: null, error: new Error("Cloud not active or missing uid") };
+      }
       try {
         const doc = await this._db.collection("users").doc(uid).get();
-        if (!doc.exists) return null;
-        return normalizeUserRecord({ uid: doc.id, ...doc.data() });
+        if (!doc.exists) {
+          return { status: "not_found", data: null, error: null };
+        }
+        return {
+          status: "found",
+          data: normalizeUserRecord({ uid: doc.id, ...doc.data() }),
+          error: null
+        };
       } catch (err) {
         console.warn("Cloud fetchUserByUid error:", err);
-        return null;
+        return { status: "error", data: null, error: err };
       }
     },
 
@@ -1456,13 +1465,31 @@ const DataService = {
         if (typeof renderTop5Leaderboard === 'function') renderTop5Leaderboard();
       };
 
+      const logLeaderboardError = (contextLabel, err) => {
+        const code = err && err.code ? String(err.code) : "";
+        const msg = err && err.message ? String(err.message) : String(err || "");
+        if (code === 'permission-denied') {
+          console.warn(
+            `[HelloCode] ตารางอันดับ XP (${contextLabel}) ติดสิทธิ์ Firestore Rules (permission-denied) — กรุณาตรวจสอบและ Deploy ไฟล์ firestore.rules ล่าสุดที่มี match /leaderboard_public/{uid} { allow read: if true; }:`,
+            err
+          );
+        } else if (code === 'failed-precondition' || msg.includes('index')) {
+          console.warn(
+            `[HelloCode] ตารางอันดับ XP (${contextLabel}) ต้องสร้าง Composite Index บนคอลเลกชัน leaderboard_public (role ASC + xp DESC) ใน Firebase Console:`,
+            err
+          );
+        } else {
+          console.warn(`[HelloCode] ตารางอันดับ XP (${contextLabel}) เกิดข้อผิดพลาด:`, err);
+        }
+      };
+
       const startFallbackQuery = () => {
         this.unsubscribeKey("leaderboard");
         cloudRealtimeState.unsub.leaderboard = this._db.collection("leaderboard_public")
           .orderBy("xp", "desc")
           .limit(15)
           .onSnapshot(handleSnap, (err) => {
-            console.warn("Leaderboard fallback query error:", err);
+            logLeaderboardError("fallback query", err);
           });
       };
 
@@ -1473,13 +1500,79 @@ const DataService = {
           .limit(5)
           .onSnapshot(handleSnap, (err) => {
             if (err && (err.code === 'failed-precondition' || String(err.message || '').includes('index'))) {
+              logLeaderboardError("primary query -> fallback", err);
               startFallbackQuery();
             } else {
-              console.warn("Leaderboard query error:", err);
+              logLeaderboardError("primary query", err);
             }
           });
       } catch (e) {
+        logLeaderboardError("primary init -> fallback", e);
         startFallbackQuery();
+      }
+    },
+
+    _publicBackfillInFlight: false,
+    _publicBackfillSigs: {},
+
+    async backfillPublicLeaderboardForStudents(studentsMap) {
+      if (!this.isCloudActive() || !studentsMap || typeof studentsMap !== 'object') return false;
+      if (!currentUser || !currentUser.isLoggedIn || currentUser.role !== 'teacher') return false;
+      if (this._publicBackfillInFlight) return false;
+
+      const studentEntries = Object.values(studentsMap).filter(
+        rec => rec && rec.uid && rec.role !== 'teacher'
+      );
+      if (studentEntries.length === 0) return true;
+
+      this._publicBackfillInFlight = true;
+      try {
+        if (!this._publicBackfillSigs) this._publicBackfillSigs = {};
+        const makeSig = (u) => {
+          const safeAvatar = (typeof u.avatarUrl === 'string' && SAFE_HTTPS_URL_RE.test(u.avatarUrl)) ? u.avatarUrl : "";
+          return `${u.name || "ผู้ใช้งาน"}|${u.year || "ปวช.1"}|${Math.max(0, Math.round(Number(u.xp || 0)))}|${safeAvatar}`;
+        };
+
+        // Read existing public docs once so missing/outdated legacy students are reliably detected
+        const existingMap = {};
+        try {
+          const pubSnap = await this._db.collection("leaderboard_public").get();
+          pubSnap.forEach(doc => {
+            const d = doc.data() || {};
+            existingMap[doc.id] = makeSig(d);
+            this._publicBackfillSigs[doc.id] = existingMap[doc.id];
+          });
+        } catch (readErr) {
+          console.warn("[HelloCode] backfillPublicLeaderboardForStudents: อ่าน leaderboard_public ไม่สำเร็จ (อาจติดสิทธิ์ Rules):", readErr);
+          return false;
+        }
+
+        const toSync = studentEntries.filter(rec => {
+          const desiredSig = makeSig(rec);
+          return existingMap[rec.uid] !== desiredSig;
+        });
+
+        if (toSync.length === 0) return true;
+
+        const chunkSize = 400;
+        for (let i = 0; i < toSync.length; i += chunkSize) {
+          const batch = this._db.batch();
+          const slice = toSync.slice(i, i + chunkSize);
+          slice.forEach(rec => {
+            const pubRef = this._db.collection("leaderboard_public").doc(rec.uid);
+            batch.set(pubRef, buildPublicLeaderboardPayload({ ...rec, role: "student" }), { merge: true });
+          });
+          await batch.commit();
+          slice.forEach(rec => {
+            this._publicBackfillSigs[rec.uid] = makeSig(rec);
+          });
+        }
+        return true;
+      } catch (err) {
+        console.warn("[HelloCode] backfillPublicLeaderboardForStudents error:", err);
+        return false;
+      } finally {
+        this._publicBackfillInFlight = false;
       }
     },
 
@@ -1497,6 +1590,7 @@ const DataService = {
           cloudRealtimeState.usersMap = nextMap;
           if (typeof renderTeacherReportTable === 'function') renderTeacherReportTable();
           if (typeof updateTeacherKpisAndBadges === 'function') updateTeacherKpisAndBadges();
+          this.backfillPublicLeaderboardForStudents(nextMap);
         }, (err) => {
           console.warn("subscribeAllStudents snapshot error:", err);
         });
@@ -1511,6 +1605,7 @@ const DataService = {
           nextMap[doc.id] = normalizeUserRecord({ uid: doc.id, ...doc.data() });
         });
         cloudRealtimeState.usersMap = nextMap;
+        this.backfillPublicLeaderboardForStudents(nextMap);
         return nextMap;
       } catch (err) {
         console.warn("Cloud fetchAllUsers error:", err);
@@ -3342,17 +3437,44 @@ function applyAuthenticatedUserSession(profile, options = {}) {
   currentUser = normalized;
   _activeBoundAuthUid = normalized.uid || null;
 
+  let syncedFullToCloud = false;
   if (currentUser.role !== 'teacher') {
+    const beforeStreak = JSON.stringify(currentUser.streak || null);
+    const beforeDailyQuests = JSON.stringify(currentUser.dailyQuests || null);
+    const beforeBadges = JSON.stringify(currentUser.badges || []);
+    const beforeCompletedTeacherQuests = JSON.stringify(currentUser.completedTeacherQuests || []);
+    const beforeXp = Number(currentUser.xp || 0);
+
     updateDailyStreak();
     ensureDailyQuestReset();
     checkAndUnlockBadges(true);
-    evaluateTeacherQuests(true);
-    if (!options.skipInitialSave) {
+    evaluateTeacherQuests(true, { deferSave: true });
+
+    const sessionStateChanged =
+      beforeStreak !== JSON.stringify(currentUser.streak || null) ||
+      beforeDailyQuests !== JSON.stringify(currentUser.dailyQuests || null) ||
+      beforeBadges !== JSON.stringify(currentUser.badges || []) ||
+      beforeCompletedTeacherQuests !== JSON.stringify(currentUser.completedTeacherQuests || []) ||
+      beforeXp !== Number(currentUser.xp || 0);
+
+    if (sessionStateChanged) {
+      // Persist immediately even when skipInitialSave is true so subscribeCurrentUser never reverts streak/dailyQuests/badges
+      if (DataService.Cloud.isCloudActive() && currentUser.uid) {
+        DataService.Cloud.syncUser(currentUser);
+        syncedFullToCloud = true;
+      } else {
+        saveCurrentProgress();
+      }
+    } else if (!options.skipInitialSave) {
       saveCurrentProgress();
     }
   }
 
   if (DataService.Cloud.isCloudActive() && currentUser.uid) {
+    if (!syncedFullToCloud) {
+      // Always backfill/sync returning user's safe public profile into leaderboard_public
+      DataService.Cloud.syncPublicLeaderboard(currentUser).catch(() => {});
+    }
     DataService.Cloud.subscribeCurrentUser(currentUser.uid, (fresh) => {
       if (!currentUser || !currentUser.isLoggedIn || currentUser.uid !== fresh.uid) return;
       currentUser = normalizeUserRecord({ ...fresh, isLoggedIn: true });
@@ -3444,31 +3566,25 @@ async function handleStudentSignIn(e) {
     if (DataService.Cloud.isCloudActive()) {
       const cred = await DataService.Cloud._auth.signInWithEmailAndPassword(email, pass);
       const uid = cred.user.uid;
-      let profile = await DataService.Cloud.fetchUserByUid(uid);
+      const fetchRes = await DataService.Cloud.fetchUserByUid(uid);
 
-      if (profile && profile.role === 'teacher') {
-        await DataService.Cloud.signOut();
-        showAuthError("บัญชีนี้มีสิทธิ์เป็นครูผู้สอน กรุณาเข้าสู่ระบบผ่านแท็บ 'ครูผู้สอน'");
+      if (fetchRes.status === "error") {
+        await DataService.Cloud.signOut().catch(() => {});
+        showAuthError("ไม่สามารถอ่านข้อมูลโปรไฟล์จากระบบ Cloud ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือสิทธิ์การเข้าถึงแล้วลองใหม่");
         return;
       }
 
-      if (!profile) {
-        profile = normalizeUserRecord({
-          uid,
-          email: cred.user.email || email,
-          name: cred.user.displayName || email.split("@")[0],
-          year: "ปวช.1",
-          role: "student",
-          isLoggedIn: true,
-          xp: 0,
-          currentUnit: 1,
-          currentTopicIdx: 0,
-          currentTopic: "1.1 ยุคและระดับของภาษาคอมพิวเตอร์",
-          units: createEmptyUnitsMap(),
-          badges: ["first_step"]
-        });
-        await DataService.Cloud._db.collection("users").doc(uid).set(buildCloudUserPayload(profile));
-        await DataService.Cloud.syncPublicLeaderboard(profile);
+      if (fetchRes.status === "not_found" || !fetchRes.data) {
+        await DataService.Cloud.signOut();
+        showAuthError("ไม่พบข้อมูลโปรไฟล์นักเรียนในระบบ กรุณาสมัครสมาชิกใหม่");
+        return;
+      }
+
+      const profile = fetchRes.data;
+      if (profile.role === 'teacher') {
+        await DataService.Cloud.signOut();
+        showAuthError("บัญชีนี้มีสิทธิ์เป็นครูผู้สอน กรุณาเข้าสู่ระบบผ่านแท็บ 'ครูผู้สอน'");
+        return;
       }
 
       applyAuthenticatedUserSession(profile, { skipInitialSave: true });
@@ -6536,27 +6652,29 @@ window.onload = async function() {
           return;
         }
 
-        let profile = await DataService.Cloud.fetchUserByUid(fbUser.uid);
-        if (!profile) {
-          // Graceful fallback if auth account exists without users/{uid} doc yet
-          profile = normalizeUserRecord({
-            uid: fbUser.uid,
-            email: fbUser.email || "",
-            name: fbUser.displayName || (fbUser.email ? fbUser.email.split("@")[0] : "ผู้เรียน"),
-            year: "ปวช.1",
-            role: "student",
-            isLoggedIn: true,
-            xp: 0,
-            currentUnit: 1,
-            currentTopicIdx: 0,
-            currentTopic: "1.1 ยุคและระดับของภาษาคอมพิวเตอร์",
-            units: createEmptyUnitsMap(),
-            badges: ["first_step"]
-          });
-          await DataService.Cloud._db.collection("users").doc(fbUser.uid).set(buildCloudUserPayload(profile), { merge: true }).catch(() => {});
-          await DataService.Cloud.syncPublicLeaderboard(profile).catch(() => {});
+        const fetchRes = await DataService.Cloud.fetchUserByUid(fbUser.uid);
+        if (fetchRes.status === "error") {
+          showToast("ไม่สามารถโหลดข้อมูลบัญชีจากระบบ Cloud ได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตหรือสิทธิ์การเข้าถึงแล้วลองใหม่", "error");
+          return;
+        }
+        if (fetchRes.status === "not_found" || !fetchRes.data) {
+          cancelPendingCloudSave();
+          _activeBoundAuthUid = null;
+          DataService.Cloud.unsubscribeUserScopedListeners();
+          await DataService.Cloud.signOut();
+          currentUser = createDefaultUnauthUser();
+          updateTopAccountWidget();
+          renderUnitCards();
+          renderHomeDashboard();
+          renderTeacherReportTable();
+          renderTeacherQuestsManageList();
+          if (typeof renderAccountPage === 'function') renderAccountPage();
+          if (typeof updateTeacherKpisAndBadges === 'function') updateTeacherKpisAndBadges();
+          showToast("ไม่พบข้อมูลบัญชีนี้ในระบบ กรุณาเข้าสู่ระบบหรือสมัครสมาชิกใหม่", "warning");
+          return;
         }
 
+        const profile = fetchRes.data;
         applyAuthenticatedUserSession(profile, { skipInitialSave: true });
         updateTopAccountWidget();
         renderUnitCards();
