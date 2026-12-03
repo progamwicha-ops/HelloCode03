@@ -1,0 +1,275 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function currentUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isTeacher() {
+      return isSignedIn() && (
+        ('role' in request.auth.token && request.auth.token.role == 'teacher') || (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          currentUserDoc().data.role == 'teacher'
+        )
+      );
+    }
+
+    function isValidPublicLeaderboardData(uid) {
+      return request.resource.data.keys().hasOnly(['uid', 'name', 'year', 'role', 'xp', 'avatarUrl', 'updatedAt'])
+        && !('email' in request.resource.data)
+        && !('passwordHash' in request.resource.data)
+        && !('activityHistory' in request.resource.data)
+        && !('units' in request.resource.data)
+        && request.resource.data.uid == uid
+        && request.resource.data.xp is int
+        && request.resource.data.xp >= 0;
+    }
+
+    // ---------------------------------------------------------
+    // 1. Users Collection (users/{uid})
+    // - Private per-user data: readable ONLY by owner or teacher
+    // - Never allow storing passwordHash in Firestore
+    // - Clients can ONLY create documents with role == 'student'
+    //   (Teacher accounts must be provisioned by an administrator
+    //    via Firebase Console or Custom Claims)
+    // ---------------------------------------------------------
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isTeacher();
+
+      allow create: if isOwner(uid)
+        && !('passwordHash' in request.resource.data)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == 'student';
+
+      allow update: if !('passwordHash' in request.resource.data) && (
+        (
+          isOwner(uid)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.role == resource.data.role
+        )
+        || (
+          isTeacher()
+          && resource.data.role == 'student'
+          && request.resource.data.role == 'student'
+        )
+      );
+
+      allow delete: if isTeacher() && resource.data.role == 'student';
+    }
+
+    // ---------------------------------------------------------
+    // 1.5 Public Leaderboard & Share Directory (leaderboard_public/{uid})
+    // - Safe public projection ONLY: uid, name, year, role, xp, avatarUrl, updatedAt
+    // - Strictly forbids PII (email, passwordHash, activityHistory, units)
+    // ---------------------------------------------------------
+    match /leaderboard_public/{uid} {
+      allow read: if true;
+
+      allow create: if isValidPublicLeaderboardData(uid) && (
+        (
+          isOwner(uid)
+          && (request.resource.data.role == 'student' || isTeacher())
+        )
+        || (
+          isTeacher()
+          && request.resource.data.role == 'student'
+        )
+      );
+
+      allow update: if isValidPublicLeaderboardData(uid) && (
+        (
+          isOwner(uid)
+          && request.resource.data.role == resource.data.role
+        )
+        || (
+          isTeacher()
+          && resource.data.role == 'student'
+          && request.resource.data.role == 'student'
+        )
+      );
+
+      allow delete: if isTeacher() && resource.data.get('role', 'student') == 'student';
+    }
+
+    // ---------------------------------------------------------
+    // 2. Cloud Shorts (shorts/{shortId}) + Subcollection comments
+    // - Public/Students can read Shorts & comments
+    // - Only Teachers can create, edit metadata, or delete Shorts
+    // - Strict step-validated social counters (views +1, shares +1,
+    //   commentCount +-1 >= 0, self-only like/unlike toggle)
+    // ---------------------------------------------------------
+    match /shorts/{shortId} {
+      allow read: if true;
+
+      allow create, delete: if isTeacher();
+
+      allow update: if isTeacher()
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views'])
+          && request.resource.data.views is int
+          && request.resource.data.views == resource.data.get('views', 0) + 1
+        )
+        || (
+          isSignedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['shares'])
+          && request.resource.data.shares is int
+          && request.resource.data.shares == resource.data.get('shares', 0) + 1
+        )
+        || (
+          isSignedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount'])
+          && request.resource.data.commentCount is int
+          && request.resource.data.commentCount >= 0
+          && (
+            request.resource.data.commentCount == resource.data.get('commentCount', 0) + 1
+            || request.resource.data.commentCount == resource.data.get('commentCount', 0) - 1
+          )
+        )
+        || (
+          isSignedIn()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likedBy'])
+          && request.resource.data.likes is int
+          && request.resource.data.likes >= 0
+          && request.resource.data.likedBy is list
+          && (
+            (
+              !(request.auth.uid in resource.data.get('likedBy', []))
+              && (request.auth.uid in request.resource.data.likedBy)
+              && request.resource.data.likedBy.size() == resource.data.get('likedBy', []).size() + 1
+              && request.resource.data.likedBy.hasAll(resource.data.get('likedBy', []))
+              && request.resource.data.likes == resource.data.get('likes', 0) + 1
+            )
+            || (
+              (request.auth.uid in resource.data.get('likedBy', []))
+              && !(request.auth.uid in request.resource.data.likedBy)
+              && request.resource.data.likedBy.size() == resource.data.get('likedBy', []).size() - 1
+              && resource.data.get('likedBy', []).hasAll(request.resource.data.likedBy)
+              && request.resource.data.likes == resource.data.get('likes', 0) - 1
+            )
+          )
+        );
+
+      match /comments/{commentId} {
+        allow read: if true;
+
+        allow create: if isSignedIn()
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 300;
+
+        allow update: if false;
+
+        allow delete: if isTeacher()
+          || (isSignedIn() && resource.data.authorUid == request.auth.uid);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // 3. Cross-Device Teacher Quests (quests/{questId})
+    // ---------------------------------------------------------
+    match /quests/{questId} {
+      allow read: if true;
+      allow create, update, delete: if isTeacher();
+    }
+
+    // ---------------------------------------------------------
+    // 4. Cross-Device In-App Share Inbox (shared_inbox/{msgId})
+    // ---------------------------------------------------------
+    match /shared_inbox/{msgId} {
+      allow read: if isSignedIn() && (
+        resource.data.toUid == request.auth.uid
+        || resource.data.fromUid == request.auth.uid
+        || isTeacher()
+      );
+
+      allow create: if isSignedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid.size() > 0
+        && request.resource.data.shortId is string;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && (
+        resource.data.toUid == request.auth.uid
+        || resource.data.fromUid == request.auth.uid
+        || isTeacher()
+      );
+    }
+
+    // ---------------------------------------------------------
+    // 5. Real-Time Kahoot Live Battle Rooms (kahoot_rooms/{pin})
+    // ---------------------------------------------------------
+    match /kahoot_rooms/{pin} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.hostUid == request.auth.uid;
+
+      allow update: if isSignedIn() && (
+        resource.data.hostUid == request.auth.uid
+        || isTeacher()
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['playerCount', 'updatedAt'])
+          && request.resource.data.playerCount is int
+          && request.resource.data.playerCount >= 0
+          && request.resource.data.playerCount <= 40
+          && (
+            request.resource.data.playerCount == resource.data.get('playerCount', 0) + 1
+            || request.resource.data.playerCount == resource.data.get('playerCount', 0) - 1
+          )
+        )
+      );
+
+      allow delete: if isSignedIn() && (
+        resource.data.hostUid == request.auth.uid
+        || isTeacher()
+      );
+
+      match /players/{playerId} {
+        allow read: if true;
+
+        allow create: if isSignedIn() && (
+          (
+            request.auth.uid == playerId
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.score == 0
+            && request.resource.data.streak == 0
+            && request.resource.data.rank == 0
+            && request.resource.data.answered == false
+            && request.resource.data.gradedQIdx == -1
+            && request.resource.data.isBot == false
+          )
+          || get(/databases/$(database)/documents/kahoot_rooms/$(pin)).data.hostUid == request.auth.uid
+          || isTeacher()
+        );
+
+        allow update: if isSignedIn() && (
+          (
+            request.auth.uid == playerId
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['submittedQIdx', 'submittedChoice', 'submittedTimeLeft', 'submittedAt', 'online', 'updatedAt'])
+          )
+          || get(/databases/$(database)/documents/kahoot_rooms/$(pin)).data.hostUid == request.auth.uid
+          || isTeacher()
+        );
+
+        allow delete: if isSignedIn() && (
+          request.auth.uid == playerId
+          || get(/databases/$(database)/documents/kahoot_rooms/$(pin)).data.hostUid == request.auth.uid
+          || isTeacher()
+        );
+      }
+    }
+  }
+}

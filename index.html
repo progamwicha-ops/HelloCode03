@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>HelloCode — แพลตฟอร์มการเรียนรู้การเขียนโปรแกรมภาษา C เชิงโต้ตอบ</title>
+  <link rel="icon" id="platformFavicon" type="image/png" href="assets/logo.png">
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Fallback critical rule in case external css/styles.css cannot be reached -->
+  <style>.hidden { display: none !important; }</style>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Auto-shown only if css/styles.css or any js/*.js module failed to load (e.g. opening standalone index.html without folders) -->
+  <div id="hcMissingAssetsBanner" style="display:none; max-width:820px; margin:20px auto; padding:18px 22px; background:#FEF2F2; border:2px solid #EF4444; border-radius:14px; font-family:sans-serif; color:#7F1D1D; line-height:1.6; box-shadow:0 10px 25px rgba(220,38,38,0.12); position:relative; z-index:9999;">
+    <div style="font-size:1.1rem; font-weight:800; margin-bottom:6px;">⚠️ โหลดไฟล์สไตล์หรือสคริปต์ของแพลตฟอร์ม HelloCode ไม่ครบ</div>
+    <p style="margin:0 0 8px;">เว็บไซต์นี้ถูกจัดโครงสร้างแบบแยกโฟลเดอร์ จึงต้องมีไฟล์ต่อไปนี้อยู่ในตำแหน่งเดียวกันครบชุด: <code id="hcMissingFilesList" style="background:#FEE2E2; padding:2px 6px; border-radius:4px; font-weight:700;"></code></p>
+    <ul style="margin:0 0 6px 20px; padding:0; font-size:0.92rem;">
+      <li><b>หากส่งหรืออัปโหลดขึ้นโฮสต์:</b> ต้องอัปโหลด/บีบอัด <code>.zip</code> ทั้งโฟลเดอร์ (<code>index.html</code>, โฟลเดอร์ <code>css/</code> และ <code>js/</code>) ห้ามอัปโหลดเฉพาะ <code>index.html</code> ไฟล์เดียว</li>
+      <li><b>หากเปิดจากไฟล์ ZIP บนเครื่อง:</b> กรุณากด <b>Extract All (แตกไฟล์ทั้งหมด)</b> ออกมาก่อน แล้วจึงเปิด <code>index.html</code> จากโฟลเดอร์ที่แตกแล้ว</li>
+    </ul>
+  </div>
+  <script>
+    window.addEventListener('load', function () {
+      var missing = [];
+      try {
+        var primaryVal = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+        if (!primaryVal) missing.push('css/styles.css');
+      } catch (e) {}
+      if (typeof window.HelloCodeFirebase === 'undefined') missing.push('js/firebase-config.js');
+      if (typeof curriculumData === 'undefined') missing.push('js/curriculum-data.js');
+      if (typeof runOfflineCSimulator !== 'function') missing.push('js/c-simulator.js');
+      if (typeof kSwitchView !== 'function') missing.push('js/kahoot-ai.js');
+      if (typeof switchNav !== 'function') missing.push('js/app.js');
+      if (missing.length > 0) {
+        var banner = document.getElementById('hcMissingAssetsBanner');
+        var listEl = document.getElementById('hcMissingFilesList');
+        if (listEl) listEl.textContent = missing.join(', ');
+        if (banner) banner.style.display = 'block';
+      }
+    });
+  </script>
+
+  <canvas id="confettiCanvas"></canvas>
+  <div id="toastContainer"></div>
+
+  <div class="ambient-bg">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
+
+  <!-- Sticky Professional Top Bar -->
+  <header class="top-navbar-shell">
+    <div class="top-system-bar">
+      <div class="top-left-indicators">
+        <div class="brand-mini" onclick="switchNav('learn')" title="กลับสู่หน้าหลัก HelloCode">
+          <div class="brand-mini-icon">
+            <img id="platformBrandLogoImg" src="assets/logo.png" alt="HelloCode Dinosaur Logo">
+          </div>
+          <div>
+            <span class="brand-name-text">HelloCode</span>
+            <span class="brand-sub-tag">Smart C Programming</span>
+          </div>
+        </div>
+
+        <div class="overall-progress-pill" title="ความก้าวหน้าการเรียนทั้ง 5 หน่วย">
+          <span>ความคืบหน้า</span>
+          <div class="prog-track">
+            <div class="prog-fill" id="topProgFill"></div>
+          </div>
+          <span id="topProgPercent" style="color: #059669; font-weight: 800;">0%</span>
+        </div>
+
+        <div class="xp-pill" id="topXpBadge" title="คะแนนประสบการณ์จากการทำภารกิจแล็บและข้อสอบ">
+          <span class="xp-icon-wrap"><span class="svg-ico" data-svg="star" data-size="14"></span><span class="xp-label-text"> XP:</span></span>
+          <span id="userXpCount">0</span>
+        </div>
+
+        <span class="cloud-sync-pill local" id="cloudSyncStatusPill" title="สถานะการเชื่อมต่อ Cloud Sync">
+          <span class="cloud-sync-dot"></span>
+          <span id="cloudSyncStatusText">Offline Local Demo</span>
+        </span>
+      </div>
+
+      <div class="account-actions-group">
+        <button class="btn-sfx-toggle" id="btnSfxToggle" onclick="toggleSoundEffects()" title="เปิด/ปิด เสียงเอฟเฟกต์">
+          <span class="svg-ico" data-svg="volume2" data-size="18"></span>
+        </button>
+
+        <div class="top-account-box unauthenticated" id="topRightAccountWidget" onclick="openAccountOrLogin()" title="คลิกเพื่อเข้าสู่ระบบหรือจัดการบัญชี">
+          <div class="account-avatar" id="widgetAvatar">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          </div>
+          <div class="account-meta">
+            <span class="account-name" id="widgetUserName">เข้าสู่ระบบ</span>
+            <span class="account-role-badge badge-student" id="widgetRoleBadge">บัญชีนักเรียน / ครูผู้สอน</span>
+          </div>
+          <span class="svg-ico" data-svg="chevronDown" data-size="13" style="opacity:0.85; margin-left:2px;"></span>
+        </div>
+
+        <button class="btn-logout-pill hidden" id="btnLogoutTop" onclick="handleLogout()" title="ออกจากระบบ">
+          ออกจากระบบ
+        </button>
+      </div>
+    </div>
+    <div class="top-edge-prog-track" aria-hidden="true">
+      <div class="top-edge-prog-fill" id="topMobileEdgeProgFill"></div>
+    </div>
+  </header>
+
+  <div class="container">
+
+    <!-- Executive Header Banner -->
+    <section class="glass-card main-header">
+      <div style="position: relative; z-index: 2;">
+        <span class="badge">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          Interactive C-Programming Learning Platform
+        </span>
+        <h1>แพลตฟอร์มการเรียนรู้การเขียนโปรแกรมภาษา C เชิงโต้ตอบ</h1>
+        <div class="sub-info">
+          <span class="sub-info-item"><span class="svg-ico" data-svg="film" data-size="15"></span> คลิปสั้นเสริมความรู้ Shorts</span>
+          <span class="sub-info-item"><span class="svg-ico" data-svg="gamepad" data-size="15"></span> ห้องทดลองมินิเกม 25 บทเรียน</span>
+          <span class="sub-info-item"><span class="svg-ico" data-svg="mic" data-size="15"></span> เสียงบรรยายภาษาไทย</span>
+          <span class="sub-info-item"><span class="svg-ico" data-svg="zap" data-size="15"></span> Kahoot แข่งสด</span>
+        </div>
+      </div>
+      <div id="heroActionSlot" style="position: relative; z-index: 2; display: flex; gap: 10px; flex-wrap: wrap;">
+        <button class="btn btn-outline" style="background: rgba(255,255,255,0.12); color: #FFFFFF; border-color: rgba(255,255,255,0.28);" onclick="openLoginModal()" id="heroSignInBtn">
+          <span class="svg-ico" data-svg="logIn" data-size="16"></span> เข้าสู่ระบบ / สมัครบัญชี
+        </button>
+        <button class="btn btn-primary hidden" id="heroTeacherUploadBtn" onclick="openShortUploadModal()" style="background: linear-gradient(135deg, #FF0033, #DC2626);">
+          <span class="svg-ico" data-svg="plus" data-size="16"></span> อัปโหลดคลิปสั้น
+        </button>
+      </div>
+    </section>
+
+    <!-- Navigation Bar (Tablet & Desktop) -->
+    <nav id="navSection" class="nav-bar">
+      <button class="nav-btn active" onclick="switchNav('learn')" id="navLearn">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        หน้าหลัก &amp; 5 หน่วยการเรียน
+      </button>
+      <button class="nav-btn" onclick="switchNav('kahoot')" id="navKahoot">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        Kahoot แข่งสด
+      </button>
+      <button class="nav-btn" onclick="switchNav('analytics')" id="navAnalytics">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        รายงานผลการเรียน
+      </button>
+      <button class="nav-btn" onclick="switchNav('account')" id="navAccount">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        บัญชีของฉัน
+      </button>
+      <button class="nav-btn teacher-tab hidden" onclick="switchNav('teacher')" id="navTeacher">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        แผงควบคุมครูผู้สอน
+      </button>
+    </nav>
+
+    <!-- 1. Main Home & Learning Section -->
+    <section id="learnSection" class="animate-fade">
+      <div id="unitListView">
+
+        <!-- Live Kahoot Alert Banner (Auto-shown only when an active Kahoot room exists) -->
+        <div id="homeLiveKahootBanner" class="live-kahoot-home-banner hidden">
+          <div class="live-kahoot-info">
+            <div class="live-kahoot-title-row">
+              <span class="live-dot"></span>
+              <div class="live-kahoot-title" id="homeLiveKahootTitle"><span class="svg-ico" data-svg="zap" data-size="16"></span> ห้องแข่ง Kahoot เปิดอยู่!</div>
+            </div>
+            <div class="live-kahoot-sub" id="homeLiveKahootSub">รหัส PIN: -</div>
+          </div>
+          <button class="btn live-kahoot-join-btn" id="btnHomeJoinKahoot" onclick="joinActiveKahootFromHome()">
+            <span class="svg-ico" data-svg="zap" data-size="16"></span> เข้าร่วมแข่งขันตอนนี้
+          </button>
+        </div>
+
+        <!-- Continue Learning Hero Card -->
+        <div class="continue-learning-card" id="continueLearningCard">
+          <div class="continue-meta-col">
+            <span class="continue-kicker" id="continueKickerText"><span class="svg-ico" data-svg="play" data-size="13"></span> เส้นทางการเรียนรู้</span>
+            <div class="continue-title" id="continueUnitTitle">หน่วยที่ 1: การเขียนโปรแกรมภาษาคอมพิวเตอร์</div>
+            <div class="continue-sub" id="continueTopicSub">ขั้นตอนถัดไป: ทำแบบทดสอบก่อนเรียน</div>
+            <div class="continue-prog-wrap">
+              <div class="continue-prog-bar">
+                <div class="continue-prog-fill" id="continueProgFill"></div>
+              </div>
+              <span id="continueProgLabel" class="continue-prog-label">0% ของหน่วยนี้</span>
+            </div>
+          </div>
+          <div class="continue-action-wrap">
+            <button class="btn btn-primary continue-resume-btn" id="btnResumeLearning" onclick="resumeLastLearningPoint()">
+              <span class="svg-ico" data-svg="play" data-size="16"></span> เรียนต่อจากครั้งล่าสุด
+            </button>
+          </div>
+        </div>
+
+        <!-- SHORTS VIDEO SHELF ON MAIN PAGE -->
+        <div class="shorts-shelf-card" id="shortsMainSection">
+          <div class="shorts-header-row">
+            <div class="shorts-brand-title">
+              <!-- Official Shorts-style SVG Emblem -->
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+                <path d="M17.77 10.32l-1.2-.5L18 9.06a3.74 3.74 0 0 0-3.5-6.62L6 6.94a3.74 3.74 0 0 0 .23 6.74l1.2.49L6 14.93a3.75 3.75 0 0 0 3.5 6.63l8.5-4.5a3.74 3.74 0 0 0-.23-6.74z" fill="#FF0033"/>
+                <polygon points="10 15 15 12 10 9 10 15" fill="#FFFFFF"/>
+              </svg>
+              <h2>Shorts</h2>
+              <span class="shorts-sub-pill" id="shortsCountPill">0 คลิป</span>
+            </div>
+
+            <div class="shorts-header-actions">
+              <select id="shortsUnitFilter" class="shorts-filter-select hidden" onchange="applyShortsFilter()">
+                <option value="all">ทุกหน่วยการเรียน</option>
+                <option value="1">หน่วยที่ 1</option>
+                <option value="2">หน่วยที่ 2</option>
+                <option value="3">หน่วยที่ 3</option>
+                <option value="4">หน่วยที่ 4</option>
+                <option value="5">หน่วยที่ 5</option>
+              </select>
+
+              <!-- Visible ONLY when logged in as Teacher -->
+              <button class="shorts-upload-cta hidden" id="btnMainUploadShort" onclick="openShortUploadModal()">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                อัปโหลดคลิปสั้น
+              </button>
+
+              <button class="shorts-icon-btn" id="btnShortsShelfMenu" onclick="openShortsShelfOptionsMenu(event)" title="ตัวเลือก Shorts">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div id="shortsEmptyState" class="shorts-empty-state">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#71717A" stroke-width="1.6" style="margin: 0 auto;">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><polygon points="10 8 15 10.5 10 13 10 8"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+            </svg>
+            <h3>ยังไม่มีรายการ</h3>
+            <p id="shortsEmptyDesc">ยังไม่มีคลิปสั้นในหน้าหลัก</p>
+            <button class="shorts-upload-cta hidden" id="btnEmptyUploadShort" onclick="openShortUploadModal()" style="margin-top: 14px;">
+              + ลงคลิปสั้นคลิปแรก
+            </button>
+          </div>
+
+          <!-- Horizontal Shorts Shelf -->
+          <div id="shortsCarouselWrapper" class="shorts-carousel-shell hidden">
+            <button class="shorts-scroll-btn left" onclick="scrollShortsTrack(-1)" title="เลื่อนซ้าย"><span class="svg-ico" data-svg="chevronLeft" data-size="18"></span></button>
+            <div class="shorts-track" id="shortsShelfTrack"></div>
+            <button class="shorts-scroll-btn right" onclick="scrollShortsTrack(1)" title="เลื่อนขวา"><span class="svg-ico" data-svg="chevronRight" data-size="18"></span></button>
+          </div>
+        </div>
+
+        <!-- 5 Learning Units Card -->
+        <div class="glass-card home-units-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h2 style="font-size: 1.25rem; color: #0F172A; font-weight: 800; display:flex; align-items:center; gap:8px;">
+                <span class="svg-ico" data-svg="bookOpen" data-size="22" style="color:#4F46E5;"></span>
+                เส้นทาง 5 หน่วยการเรียนรู้
+              </h2>
+              <p style="color: #64748B; font-size: 0.85rem; margin-top: 3px;">
+                แบบทดสอบก่อนเรียน &rarr; เนื้อหาและมินิเกม &rarr; แบบทดสอบหลังเรียน
+              </p>
+            </div>
+          </div>
+
+          <div class="unit-grid" id="unitSelectionGrid"></div>
+        </div>
+
+        <!-- Compact Home Widget: Daily & Teacher Quests + Top 5 XP Leaderboard (Segmented Tabs) -->
+        <div class="home-compact-card" id="homeWidgetsGrid">
+          <div class="home-seg-header">
+            <div class="home-seg-bar" role="tablist" aria-label="สรุปภารกิจและอันดับ">
+              <button type="button" class="home-seg-btn active" id="homeSegTabQuests" role="tab" aria-selected="true" onclick="switchHomeWidgetTab('quests')">
+                <span class="svg-ico" data-svg="target" data-size="16"></span>
+                <span class="seg-label-full">ภารกิจรายวัน &amp; ภารกิจครู</span>
+                <span class="seg-label-short">ภารกิจ</span>
+                <span class="home-seg-badge" id="homePendingQuestsBadge">0</span>
+              </button>
+              <button type="button" class="home-seg-btn" id="homeSegTabLeaderboard" role="tab" aria-selected="false" onclick="switchHomeWidgetTab('leaderboard')">
+                <span class="svg-ico" data-svg="trophy" data-size="16"></span>
+                <span class="seg-label-full">อันดับคะแนน XP สูงสุด</span>
+                <span class="seg-label-short">อันดับ XP</span>
+              </button>
+            </div>
+            <span id="homeStreakPill" class="home-streak-pill">
+              <span class="svg-ico" data-svg="flame" data-size="14"></span> 0 วันต่อเนื่อง
+            </span>
+          </div>
+
+          <div id="homeSegPaneQuests" class="home-seg-pane animate-fade">
+            <div id="homeDailyQuestsList"></div>
+            <div id="homeTeacherQuestsWrapper"></div>
+          </div>
+
+          <div id="homeSegPaneLeaderboard" class="home-seg-pane hidden animate-fade">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <span style="font-size:0.86rem; font-weight:800; color:#0F172A; display:inline-flex; align-items:center; gap:6px;">
+                <span class="svg-ico" data-svg="trophy" data-size="16" style="color:#D97706;"></span> 5 อันดับแรกของแพลตฟอร์ม
+              </span>
+              <span style="font-size:0.74rem; color:#4F46E5; font-weight:700; background:#EEF2FF; padding:3px 10px; border-radius:99px;">Top 5 XP</span>
+            </div>
+            <div id="homeTop5LeaderboardList"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="unitStudyContainer" class="glass-card hidden animate-fade">
+        <div class="study-topbar">
+          <button class="btn btn-outline study-back-btn" onclick="backToUnitList()">
+            <span class="svg-ico" data-svg="arrowLeft" data-size="15"></span> กลับหน้ารวมหน่วย
+          </button>
+          <span id="studyUnitBadgeHeader" class="badge study-unit-badge">หน่วยที่ 1</span>
+        </div>
+
+        <div class="step-indicator">
+          <div class="step-pill active" id="pillPre">1. ก่อนเรียน</div>
+          <div class="step-pill" id="pillContent">2. เนื้อหา &amp; มินิเกม</div>
+          <div class="step-pill" id="pillPost">3. หลังเรียน</div>
+        </div>
+
+        <!-- Pre-Test -->
+        <div id="unitPreTestArea" class="quiz-box animate-fade">
+          <div class="quiz-header">
+            <span style="font-weight: 700; color: #4F46E5; display:inline-flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="clipboardCheck" data-size="16"></span> แบบทดสอบก่อนเรียน: <span id="preUnitTitle">หน่วย 1</span> · ข้อที่ <span id="preQIdx">1</span>/10</span>
+            <div class="timer-badge"><span class="svg-ico" data-svg="clock" data-size="15"></span> <span id="preTimer">20</span>s</div>
+          </div>
+          <div id="preQText" class="question-text">คำถาม...</div>
+          <div id="preOptions" class="options-grid"></div>
+          <div style="text-align: right;">
+            <button class="btn btn-primary" id="btnPreNext" onclick="nextUnitPreQuestion()" disabled>ข้อถัดไป <span class="svg-ico" data-svg="arrowRight" data-size="15"></span></button>
+          </div>
+        </div>
+
+        <!-- Topic Content & Audio Player -->
+        <div id="unitContentArea" class="hidden animate-fade">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+            <h3 id="currentUnitHeading" style="font-size: 1.18rem; color: #0F172A; display:inline-flex; align-items:center; gap:6px;">หน่วยการเรียนรู้</h3>
+          </div>
+
+          <div class="audio-narration-box">
+            <div class="audio-voice-title">
+              <span class="svg-ico" data-svg="mic" data-size="16"></span>
+              <span class="audio-voice-text">เสียงบรรยายประจำหัวข้อ</span>
+              <span class="voice-female-tag">เสียงภาษาไทย</span>
+            </div>
+            <div class="audio-ctrl-group">
+              <button class="btn btn-teacher audio-ctrl-btn" id="btnPlayVoice" onclick="playTopicAudio()">
+                <span class="svg-ico" data-svg="volume2" data-size="16"></span> เล่นเสียงอธิบาย
+              </button>
+              <button class="btn btn-outline audio-ctrl-btn" onclick="stopTopicAudio()">
+                <span class="svg-ico" data-svg="squareStop" data-size="15"></span> หยุด
+              </button>
+            </div>
+          </div>
+
+          <div class="topic-subtabs" id="topicSubtabs"></div>
+
+          <!-- Interactive Lab & Deep-dive Concept -->
+          <div id="interactiveLabBox" class="animate-fade"></div>
+
+          <div class="topic-navigation-bar">
+            <button class="btn btn-outline topic-nav-btn" id="btnPrevTopic" onclick="navigateTopic(-1)">
+              <span class="svg-ico" data-svg="arrowLeft" data-size="15"></span> หัวข้อก่อนหน้า
+            </button>
+            <span id="topicIndicatorText">หัวข้อ 1 / 5</span>
+            <button class="btn btn-primary topic-nav-btn" id="btnNextTopic" onclick="navigateTopic(1)">
+              หัวข้อถัดไป <span class="svg-ico" data-svg="arrowRight" data-size="15"></span>
+            </button>
+          </div>
+
+          <div class="study-footer-actions">
+            <button class="btn btn-outline" onclick="backToUnitList()"><span class="svg-ico" data-svg="arrowLeft" data-size="15"></span> กลับหน้ารวมหน่วย</button>
+            <button class="btn btn-success" id="btnFinishToPostTest" onclick="finishStudyingAndUnlockPost()" disabled><span class="svg-ico" data-svg="lock" data-size="15"></span> เรียนให้ครบ 5 หัวข้อก่อนทำแบบทดสอบหลังเรียน</button>
+          </div>
+        </div>
+
+        <!-- Post-Test -->
+        <div id="unitPostTestArea" class="quiz-box hidden animate-fade">
+          <div id="postQuizActiveView">
+            <div class="quiz-header">
+              <span style="font-weight: 700; color: #10B981; display:inline-flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="edit2" data-size="16"></span> แบบทดสอบหลังเรียน: <span id="postUnitTitle">หน่วย 1</span> · ข้อที่ <span id="postQIdx">1</span>/10</span>
+              <div class="timer-badge"><span class="svg-ico" data-svg="clock" data-size="15"></span> <span id="postTimer">20</span>s</div>
+            </div>
+            <div id="postQText" class="question-text">คำถาม...</div>
+            <div id="postOptions" class="options-grid"></div>
+            <div style="text-align: right;">
+              <button class="btn btn-success" id="btnPostNext" onclick="nextUnitPostQuestion()" disabled>ข้อถัดไป <span class="svg-ico" data-svg="arrowRight" data-size="15"></span></button>
+            </div>
+          </div>
+
+          <div id="postQuizResultView" class="hidden animate-pop" style="text-align: center; padding: 18px 0;">
+            <div style="margin-bottom: 10px; display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:20px; background:#DCFCE7; color:#059669;"><span class="svg-ico" data-svg="trophy" data-size="34"></span></div>
+            <h3 style="font-size: 1.35rem;">ทำแบบทดสอบหลังเรียนเสร็จสิ้น!</h3>
+            <p style="color: #64748B; font-size: 0.9rem;">คะแนนที่คุณทำได้ในรอบนี้</p>
+            <div style="font-size: 2.6rem; font-weight: 800; color: #10B981; margin: 8px 0;" id="postResultScoreDisplay">0 / 10</div>
+            <div id="postResultXpGain" style="font-size:0.9rem; font-weight:700; color:#D97706; margin-bottom:14px;">+100 XP!</div>
+
+            <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 16px;">
+              <button class="btn btn-warning" onclick="retakePostTest()"><span class="svg-ico" data-svg="refreshCw" data-size="15"></span> ทำใหม่อีกครั้ง</button>
+              <button class="btn btn-outline" onclick="showUnitContent(activeUnitId)"><span class="svg-ico" data-svg="bookOpen" data-size="15"></span> ทบทวนมินิเกมแล็บ</button>
+              <button class="btn btn-primary" onclick="backToUnitList()"><span class="svg-ico" data-svg="checkCircle" data-size="15"></span> กลับหน้ารวมหน่วย</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Kahoot Section -->
+    <section id="kahootSection" class="glass-card hidden animate-fade">
+      <div id="kViewRoleSelect">
+        <div class="kahoot-hero-header">
+          <h2 class="kahoot-hero-title"><span class="svg-ico" data-svg="zap" data-size="22" style="color:#4F46E5;"></span><span>Code Kahoot Live Battle Pro</span></h2>
+          <p class="kahoot-hero-sub">
+            แข่งขันตอบปัญหาภาษา C แบบสด แนะนำ <b>30–40 คนต่อห้อง</b> เพื่อความเสถียรสูงสุด หรือแบ่งเปิดหลายห้องพร้อมกัน
+          </p>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px;">
+          <div class="unit-card" onclick="kSwitchView('hostConfig')" style="border-top: 5px solid #4F46E5; text-align:center;">
+            <div style="margin: 0 auto 8px; display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:16px; background:#EEF2FF; color:#4F46E5;"><span class="svg-ico" data-svg="crown" data-size="28"></span></div>
+            <h3 style="text-align: center; margin: 6px 0; font-size: 1.08rem; color: #0F172A;">สร้างห้องแข่งขัน</h3>
+            <p style="color: #64748B; font-size: 0.84rem; text-align: center;">เปิดห้องสร้างรหัส PIN รองรับ 30–40 คนต่อห้อง และเพิ่มผู้เล่นจำลองได้</p>
+          </div>
+          <div class="unit-card" onclick="kSwitchView('joinPin')" style="border-top: 5px solid #10B981; text-align:center;">
+            <div style="margin: 0 auto 8px; display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:16px; background:#ECFDF5; color:#059669;"><span class="svg-ico" data-svg="gamepad" data-size="28"></span></div>
+            <h3 style="text-align: center; margin: 6px 0; font-size: 1.08rem; color: #0F172A;">เข้าร่วมห้องแข่งขัน</h3>
+            <p style="color: #64748B; font-size: 0.84rem; text-align: center;">กรอกรหัส PIN 5 หลักเพื่อเข้าประลองความเร็วแบบสด</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Host Room Config -->
+      <div id="kViewHostConfig" class="hidden animate-fade" style="max-width: 520px; margin: 0 auto;">
+        <button class="btn btn-outline" style="min-height: 36px; padding: 4px 12px; font-size: 0.82rem; margin-bottom: 14px;" onclick="kSwitchView('roleSelect')">
+          <span class="svg-ico" data-svg="arrowLeft" data-size="14"></span> ย้อนกลับ
+        </button>
+        <h3 style="margin-bottom: 14px; font-size: 1.2rem; display:flex; align-items:center; gap:7px;"><span class="svg-ico" data-svg="settings" data-size="20"></span> ตั้งค่าห้องแข่งขัน Kahoot</h3>
+
+        <label style="font-weight: 700; font-size: 0.84rem; color: #334155;">เลือกช่องสัญญาณห้อง:</label>
+        <select id="kConfigSlot" class="input-field" style="margin-top: 4px;">
+          <option value="1">ช่องสัญญาณที่ 1</option>
+          <option value="2">ช่องสัญญาณที่ 2</option>
+          <option value="3">ช่องสัญญาณที่ 3</option>
+          <option value="4">ช่องสัญญาณที่ 4</option>
+          <option value="5">ช่องสัญญาณที่ 5</option>
+        </select>
+
+        <label style="font-weight: 700; font-size: 0.84rem; color: #334155;">หน่วยเนื้อหาที่ใช้แข่งขัน:</label>
+        <select id="kConfigUnit" class="input-field" style="margin-top: 4px;">
+          <option value="all">รวมทุกหน่วย 1 – 5</option>
+          <option value="1">หน่วย 1: การเขียนโปรแกรมภาษาคอมพิวเตอร์</option>
+          <option value="2">หน่วย 2: โครงสร้างภาษาซี และชนิดของข้อมูล</option>
+          <option value="3">หน่วย 3: คำสั่งเงื่อนไข</option>
+          <option value="4">หน่วย 4: คำสั่งวนซ้ำ</option>
+          <option value="5">หน่วย 5: ตัวแปรอาร์เรย์และสตริง</option>
+        </select>
+
+        <div class="form-grid-2col">
+          <div>
+            <label style="font-weight: 700; font-size: 0.84rem; color: #334155;">จำนวนข้อสอบ:</label>
+            <select id="kConfigCount" class="input-field" style="margin-top: 4px;">
+              <option value="5">5 ข้อ</option>
+              <option value="10" selected>10 ข้อ</option>
+              <option value="15">15 ข้อ</option>
+              <option value="20">20 ข้อ</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-weight: 700; font-size: 0.84rem; color: #334155;">เวลาต่อข้อ:</label>
+            <select id="kConfigTime" class="input-field" style="margin-top: 4px;">
+              <option value="10">10 วินาที</option>
+              <option value="15" selected>15 วินาที</option>
+              <option value="20">20 วินาที</option>
+              <option value="30">30 วินาที</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" style="width: 100%; margin-top: 8px; font-size: 1rem;" onclick="initHostRoom()">
+          <span class="svg-ico" data-svg="play" data-size="16"></span> เปิดห้องแข่งขัน
+        </button>
+      </div>
+
+      <!-- Join Pin View -->
+      <div id="kViewJoinPin" class="hidden animate-fade" style="max-width: 420px; margin: 0 auto; text-align: center;">
+        <div style="text-align: left; margin-bottom: 10px;">
+          <button class="btn btn-outline" style="min-height: 36px; padding: 4px 12px; font-size: 0.82rem;" onclick="kSwitchView('roleSelect')">
+            <span class="svg-ico" data-svg="arrowLeft" data-size="14"></span> ย้อนกลับ
+          </button>
+        </div>
+        <div style="margin: 0 auto 8px; display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:16px; background:#EEF2FF; color:#4F46E5;"><span class="svg-ico" data-svg="gamepad" data-size="28"></span></div>
+        <h3 style="margin-bottom: 6px; font-size: 1.25rem;">กรอกรหัส PIN เข้าร่วมแข่งขัน</h3>
+        <p style="color: #64748B; font-size: 0.85rem; margin-bottom: 14px;">ระบุรหัส PIN 5 หลักจากหน้าจอหัวหน้าห้อง</p>
+
+        <input type="text" id="inputRoomPin" class="input-field" placeholder="PIN 5 หลัก" maxlength="6" style="font-size: 1.5rem; text-align: center; letter-spacing: 6px; font-weight: 800; color: #4F46E5;" inputmode="numeric">
+        <button class="btn btn-success" id="btnJoinRoomSubmit" style="width: 100%; font-size: 1rem;" onclick="joinKahootRoom()"><span class="svg-ico" data-svg="link" data-size="16"></span> เข้าร่วมห้องแข่งขัน</button>
+      </div>
+
+      <!-- Host Lobby -->
+      <div id="kViewHostLobby" class="hidden animate-fade" style="text-align: center;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+          <button class="btn btn-outline" style="min-height:36px; padding:4px 12px; font-size:0.8rem;" onclick="closeHostRoomAndBack()">
+            <span class="svg-ico" data-svg="x" data-size="14"></span> ปิดห้องแข่งขัน
+          </button>
+          <span id="hostConnStatusBadge" class="kahoot-conn-pill online">
+            <span class="kahoot-conn-dot"></span> พร้อมเชื่อมต่อ (WebRTC)
+          </span>
+        </div>
+
+        <h3 id="hostSlotTitleDisplay" style="font-size: 1.15rem; color: #334155;">ห้องแข่งขัน</h3>
+        <div class="pin-display" id="hostPinDisplay">กำลังสร้าง PIN...</div>
+        <p style="color: #64748B; font-size: 0.9rem;">
+          ผู้เล่นที่เข้าร่วม: <b id="hostPlayerCount" style="color:#4F46E5; font-size:1.1rem;">0</b> / 40 คน (แนะนำ 30–40 คนเพื่อความเสถียร)
+        </p>
+
+        <div class="player-pill-grid" id="hostPlayerList"></div>
+
+        <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 12px;">
+          <button class="btn btn-outline" onclick="addSimulatedBotPlayers(5)">
+            <span class="svg-ico" data-svg="cpu" data-size="16"></span> เพิ่มผู้เล่นจำลอง +5
+          </button>
+          <button class="btn btn-primary" id="btnHostStart" onclick="startKahootGame()" disabled style="min-width: 200px; font-size: 1rem;">
+            <span class="svg-ico" data-svg="flag" data-size="16"></span> เริ่มการแข่งขันทันที!
+          </button>
+        </div>
+      </div>
+
+      <!-- Host Live Question -->
+      <div id="kViewHostLive" class="hidden animate-fade">
+        <div class="quiz-header kahoot-live-header">
+          <span style="font-weight: 800; color: #4F46E5; font-size: 0.95rem;">
+            ข้อที่ <span id="kHostQIdx">1</span> / <span id="kHostTotalQ">10</span>
+          </span>
+          <span style="font-weight: 700; color: #059669; font-size: 0.9rem; display:inline-flex; align-items:center; gap:5px;">
+            <span class="svg-ico" data-svg="zap" data-size="15"></span> ตอบแล้ว: <span id="kHostAnsweredCount">0</span> / <span id="kHostTotalPlayersLive">0</span> คน
+          </span>
+          <span id="hostLiveConnStatusBadge" class="kahoot-conn-pill online">
+            <span class="kahoot-conn-dot"></span> Online
+          </span>
+          <span style="font-weight: 700; color: #6366F1; font-size: 0.85rem; display:inline-flex; align-items:center; gap:5px;">
+            <span class="svg-ico" data-svg="clock" data-size="15"></span> เวลาเล่นรวม: <span id="kHostElapsedLive">00:00</span>
+          </span>
+          <div class="timer-badge" style="font-size: 1rem;"><span class="svg-ico" data-svg="clock" data-size="15"></span> <span id="kHostTimer">15</span>s</div>
+        </div>
+        <h3 id="kHostQText" style="text-align: center; font-size: 1.25rem; margin: 18px 0; color: #0F172A; line-height: 1.5;">คำถาม...</h3>
+        <div class="kahoot-grid">
+          <div class="kahoot-btn k-red" id="kOpt0"><span class="svg-ico" data-svg="triangle" data-size="18"></span> ข้อ 1</div>
+          <div class="kahoot-btn k-blue" id="kOpt1"><span class="svg-ico" data-svg="diamond" data-size="18"></span> ข้อ 2</div>
+          <div class="kahoot-btn k-yellow" id="kOpt2"><span class="svg-ico" data-svg="circleFilled" data-size="18"></span> ข้อ 3</div>
+          <div class="kahoot-btn k-green" id="kOpt3"><span class="svg-ico" data-svg="squareFilled" data-size="18"></span> ข้อ 4</div>
+        </div>
+      </div>
+
+      <!-- Host Leaderboard -->
+      <div id="kViewHostLeaderboard" class="hidden animate-fade" style="text-align: center;">
+        <div style="margin: 0 auto 8px; display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:16px; background:#FEF3C7; color:#D97706;"><span class="svg-ico" data-svg="trophy" data-size="30"></span></div>
+        <h3 style="font-size: 1.3rem;">สรุปคะแนนสะสม · ข้อที่ <span id="kRoundNumDisplay">1</span></h3>
+        <p style="font-size: 0.86rem; color: #64748B; margin-top: 2px; display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:center;">
+          <span class="svg-ico" data-svg="clock" data-size="14"></span> เวลาแข่งขัน: <b id="kRoundElapsedText" style="color:#4F46E5;">00:00 นาที</b> | เฉลย: <b id="kRoundCorrectAnsText" style="color:#10B981;">-</b>
+        </p>
+
+        <div class="table-scroll-wrap" style="max-height: 360px; margin-top: 12px; border-radius: 16px; border: 1.5px solid #E2E8F0;">
+          <table class="scoreboard-table has-sticky-col-2">
+            <thead>
+              <tr>
+                <th style="width: 75px;">อันดับ</th>
+                <th style="text-align:left;">ชื่อผู้เข้าแข่งขัน</th>
+                <th>ชั้นปี</th>
+                <th>Streak</th>
+                <th>คะแนนสะสม</th>
+              </tr>
+            </thead>
+            <tbody id="kRoundLeaderboardBody"></tbody>
+          </table>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <button class="btn btn-primary" id="btnHostNextQ" onclick="hostGoNextQuestion()" style="min-width: 200px;">
+            คำถามข้อถัดไป <span class="svg-ico" data-svg="arrowRight" data-size="15"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Player Screen -->
+      <div id="kViewPlayerScreen" class="hidden animate-fade" style="text-align: center;">
+        <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+          <span id="playerConnStatusBadge" class="kahoot-conn-pill online">
+            <span class="kahoot-conn-dot"></span> Online · Ping -- ms
+          </span>
+        </div>
+        <div id="playerLobbyWait" style="padding: 20px 0;">
+          <div style="margin: 0 auto 8px; display:inline-flex; align-items:center; justify-content:center; width:58px; height:58px; border-radius:18px; background:#DCFCE7; color:#059669;"><span class="svg-ico" data-svg="checkCircle" data-size="30"></span></div>
+          <h3 style="font-size: 1.3rem;">เข้าร่วมห้องแข่งขันสำเร็จแล้ว!</h3>
+          <p style="color: #64748B; font-size: 0.9rem; margin-top: 6px;">ดูคำถามบนหน้าจอหลัก แล้วเลือกสีคำตอบให้ไวที่สุด</p>
+        </div>
+
+        <div id="playerAnswerArea" class="hidden">
+          <div class="quiz-header">
+            <span style="font-weight: 700; color: #4F46E5;">เลือกสีคำตอบที่ถูกต้อง:</span>
+            <div class="timer-badge"><span class="svg-ico" data-svg="clock" data-size="15"></span> <span id="kPlayerTimer">15</span>s</div>
+          </div>
+          <div class="kahoot-grid">
+            <button class="kahoot-btn k-red" onclick="playerChoose(0)"><span class="svg-ico" data-svg="triangle" data-size="20"></span> สีแดง</button>
+            <button class="kahoot-btn k-blue" onclick="playerChoose(1)"><span class="svg-ico" data-svg="diamond" data-size="20"></span> สีน้ำเงิน</button>
+            <button class="kahoot-btn k-yellow" onclick="playerChoose(2)"><span class="svg-ico" data-svg="circleFilled" data-size="20"></span> สีเหลือง</button>
+            <button class="kahoot-btn k-green" onclick="playerChoose(3)"><span class="svg-ico" data-svg="squareFilled" data-size="20"></span> สีเขียว</button>
+          </div>
+        </div>
+
+        <div id="playerFeedback" class="hidden animate-pop" style="padding: 18px 0;">
+          <div id="playerFeedIcon" style="margin: 0 auto 8px; display:inline-flex; align-items:center; justify-content:center; width:60px; height:60px; border-radius:18px; background:#EEF2FF; color:#4F46E5;"><span class="svg-ico" data-svg="sparkles" data-size="30"></span></div>
+          <h3 id="playerFeedTitle" style="font-size: 1.3rem; margin-top: 4px;">ส่งคำตอบแล้ว!</h3>
+          <p style="color: #64748B; margin-top: 4px; font-size: 0.9rem;" id="playerFeedDesc">กำลังรอสรุปคะแนนประจำข้อ...</p>
+
+          <div id="playerRankBox" class="hidden" style="margin-top: 16px; padding: 16px; background: #F8FAFC; border-radius: 16px; border: 1.5px dashed #CBD5E1;">
+            <div style="font-size: 0.85rem; color: #64748B;">อันดับปัจจุบันของคุณ</div>
+            <div id="playerRankNumber" style="font-size: 2.2rem; font-weight: 800; color: #4F46E5; margin: 4px 0;">#1</div>
+            <div id="playerScoreTotalText" style="font-size: 0.95rem; font-weight: 700; color: #1E293B;">คะแนน: 0</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Self Analytics -->
+    <section id="analyticsSection" class="glass-card hidden animate-fade">
+      <h2 class="section-center-title"><span class="svg-ico" data-svg="barChart" data-size="22" style="color:#4F46E5;"></span><span>รายงานผลการเรียนรู้รายบุคคล</span></h2>
+
+      <div class="table-scroll-wrap" style="border-radius: 14px; border: 1px solid #E2E8F0;">
+        <table class="teacher-report-table has-sticky-col-1">
+          <thead>
+            <tr>
+              <th style="text-align:left;">หน่วยการเรียนรู้</th>
+              <th>ก่อนเรียน</th>
+              <th>หลังเรียน</th>
+              <th>พัฒนาการ</th>
+              <th>สถานะ</th>
+            </tr>
+          </thead>
+          <tbody id="analyticsTableBody"></tbody>
+        </table>
+      </div>
+
+      <div style="text-align: center; background: #F8FAFC; padding: 20px; border-radius: 16px; border: 1px solid #E2E8F0; margin-top: 16px;">
+        <h3 style="color: #1E293B; font-size: 1rem;">สรุปผลคะแนนหลังเรียนรวมทั้งหมด</h3>
+        <div style="font-size: 2.2rem; font-weight: 800; color: #4F46E5; margin: 8px 0;" id="totalScoreAverage">0 / 50 (0%)</div>
+        <div id="overallQualityBadge" style="display: inline-flex; align-items:center; gap:6px; padding: 6px 16px; border-radius: 99px; font-weight: 700; font-size: 0.88rem; background: #DCFCE7; color: #15803D;">
+          <span class="svg-ico" data-svg="sparkles" data-size="16"></span> พร้อมเริ่มต้นเรียนรู้
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Teacher Dashboard (Reorganized Tabbed Console) -->
+    <section id="teacherSection" class="glass-card hidden animate-fade">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+        <h2 style="font-size: 1.35rem; color: #0F172A; font-weight: 800; display:flex; align-items:center; gap:8px;">
+          <span class="svg-ico" data-svg="layoutGrid" data-size="22" style="color:#7C3AED;"></span> แผงควบคุมครูผู้สอน
+        </h2>
+        <div style="display:inline-flex; align-items:center; gap:6px; background:#F8FAFC; border:1px solid #E2E8F0; padding:6px 14px; border-radius:99px; font-size:0.82rem; font-weight:700; color:#475569;">
+          <span class="svg-ico" data-svg="clock" data-size="15" style="color:#4F46E5;"></span>
+          <span>เวลาปัจจุบัน: <b id="liveClock" style="color:#4F46E5;">--:--:--</b></span>
+        </div>
+      </div>
+
+      <!-- KPI Overview Strip -->
+      <div class="teacher-kpi-grid">
+        <div class="teacher-kpi-card">
+          <div class="teacher-kpi-icon" style="background:#EEF2FF; color:#4F46E5;"><span class="svg-ico" data-svg="users" data-size="20"></span></div>
+          <div>
+            <div style="font-size:0.78rem; color:#64748B; font-weight:600;">ผู้เรียนในระบบ</div>
+            <div style="font-size:1.35rem; font-weight:800; color:#0F172A;" id="tStatTotalStudents">0 คน</div>
+          </div>
+        </div>
+        <div class="teacher-kpi-card">
+          <div class="teacher-kpi-icon" style="background:#DCFCE7; color:#059669;"><span class="svg-ico" data-svg="checkCircle" data-size="20"></span></div>
+          <div>
+            <div style="font-size:0.78rem; color:#64748B; font-weight:600;">เรียนจบครบ 5 หน่วย</div>
+            <div style="font-size:1.35rem; font-weight:800; color:#10B981;" id="tStatCompletedStudents">0 คน</div>
+          </div>
+        </div>
+        <div class="teacher-kpi-card">
+          <div class="teacher-kpi-icon" style="background:#FEF3C7; color:#D97706;"><span class="svg-ico" data-svg="award" data-size="20"></span></div>
+          <div>
+            <div style="font-size:0.78rem; color:#64748B; font-weight:600;">คะแนนเฉลี่ยทั้งห้อง</div>
+            <div style="font-size:1.35rem; font-weight:800; color:#D97706;" id="tStatAverageScore">0.0 / 50</div>
+          </div>
+        </div>
+        <div class="teacher-kpi-card">
+          <div class="teacher-kpi-icon" style="background:#FFE4E6; color:#E11D48;"><span class="svg-ico" data-svg="film" data-size="20"></span></div>
+          <div>
+            <div style="font-size:0.78rem; color:#64748B; font-weight:600;">คลิปสั้น / ห้อง Kahoot</div>
+            <div style="font-size:1.25rem; font-weight:800; color:#0F172A;" id="tStatShortsAndKahoot">0 คลิป · 0 ห้อง</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Teacher Workspace Sub-Navigation -->
+      <div class="teacher-subnav">
+        <button type="button" class="teacher-subtab-btn active" id="tTabOverview" onclick="switchTeacherTab('overview')">
+          <span class="svg-ico" data-svg="users" data-size="16"></span> รายงานผู้เรียน
+        </button>
+        <button type="button" class="teacher-subtab-btn" id="tTabShorts" onclick="switchTeacherTab('shorts')">
+          <span class="svg-ico" data-svg="film" data-size="16"></span> จัดการคลิปสั้น <span class="teacher-tab-count" id="tTabShortsBadge">0</span>
+        </button>
+        <button type="button" class="teacher-subtab-btn" id="tTabQuests" onclick="switchTeacherTab('quests')">
+          <span class="svg-ico" data-svg="gift" data-size="16"></span> ภารกิจและรางวัล <span class="teacher-tab-count" id="tTabQuestsBadge">0</span>
+        </button>
+        <button type="button" class="teacher-subtab-btn" id="tTabKahoot" onclick="switchTeacherTab('kahoot')">
+          <span class="svg-ico" data-svg="gamepad" data-size="16"></span> มอนิเตอร์ Kahoot สด <span class="teacher-tab-count" id="tTabKahootBadge">0</span>
+        </button>
+      </div>
+
+      <!-- Tab 1: Student Progress & Report -->
+      <div id="tPaneOverview" class="animate-fade">
+        <div class="teacher-overview-toolbar">
+          <input type="text" id="teacherSearchInput" class="input-field teacher-search-input" placeholder="ค้นหาผู้เรียนด้วยชื่อ, อีเมล หรือชั้นปี..." oninput="filterTeacherReportTable()">
+          <div class="teacher-overview-actions">
+            <button type="button" class="btn btn-success teacher-action-btn" id="btnExportStudentCsv" onclick="exportTeacherReportCsv()">
+              <span class="svg-ico" data-svg="download" data-size="15"></span> ส่งออกรายงานคะแนน (.csv)
+            </button>
+            <button class="btn btn-danger teacher-action-btn" onclick="clearAllStudentData()">
+              <span class="svg-ico" data-svg="trash" data-size="15"></span> ล้างข้อมูลคะแนน
+            </button>
+          </div>
+        </div>
+
+        <div class="table-scroll-wrap" style="max-height: 480px; border-radius: 14px; border: 1px solid #E2E8F0;">
+          <table class="teacher-report-table has-sticky-col-2">
+            <thead>
+              <tr>
+                <th>ลำดับ</th>
+                <th style="text-align: left;">ชื่อ - นามสกุล</th>
+                <th>อีเมล</th>
+                <th>ชั้นปี</th>
+                <th>หัวข้อที่กำลังเรียน</th>
+                <th>ความคืบหน้า</th>
+                <th>หน่วย 1</th>
+                <th>หน่วย 2</th>
+                <th>หน่วย 3</th>
+                <th>หน่วย 4</th>
+                <th>หน่วย 5</th>
+                <th>รวม</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="teacherReportTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 2: Shorts Manager -->
+      <div id="tPaneShorts" class="hidden animate-fade">
+        <div class="teacher-shorts-panel" id="teacherShortsPanelBox" style="margin-bottom:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding-bottom:14px; border-bottom:1px solid #E2E8F0;">
+            <div>
+              <h3 style="font-size:1.08rem; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:8px;">
+                <span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:#FF0033; color:white;"><span class="svg-ico" data-svg="play" data-size="14"></span></span>
+                คลังคลิปสั้น Shorts
+              </h3>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <span id="teacherShortsStorageBadge" style="font-size:0.78rem; font-weight:700; color:#475569; background:#F1F5F9; padding:6px 12px; border-radius:99px; border:1px solid #E2E8F0;">
+                คลังคลิป: 0 คลิป
+              </span>
+              <button class="btn btn-danger" style="background: linear-gradient(135deg, #FF0033, #DC2626);" onclick="openShortUploadModal()">
+                <span class="svg-ico" data-svg="plus" data-size="15"></span> อัปโหลดคลิปสั้นใหม่
+              </button>
+            </div>
+          </div>
+
+          <div id="teacherShortsListContainer" style="margin-top: 14px;"></div>
+        </div>
+      </div>
+
+      <!-- Tab 3: Quests & Rewards Builder -->
+      <div id="tPaneQuests" class="hidden animate-fade">
+        <div class="teacher-quests-box" id="teacherQuestBuilderPanel" style="margin-bottom:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid #E2E8F0; margin-bottom:14px;">
+            <h3 style="font-size:1.08rem; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:8px;">
+              <span style="display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:#7C3AED; color:white;"><span class="svg-ico" data-svg="gift" data-size="15"></span></span>
+              จัดการภารกิจและรางวัล
+            </h3>
+            <span id="teacherQuestsCountBadge" style="font-size:0.78rem; font-weight:700; color:#5B21B6; background:#EDE9FE; padding:6px 12px; border-radius:99px; border:1px solid #DDD6FE;">
+              ภารกิจทั้งหมด: 0 รายการ
+            </span>
+          </div>
+
+          <form id="teacherQuestForm" onsubmit="handleSaveTeacherQuest(event)" style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:14px; padding:16px; margin-bottom:16px;">
+            <input type="hidden" id="tqEditId" value="">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">ชื่อภารกิจ:</label>
+                <input type="text" id="tqTitleInput" class="input-field" maxlength="80" placeholder="ระบุชื่อภารกิจ..." required style="margin-top:4px;">
+              </div>
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">เงื่อนไข:</label>
+                <select id="tqConditionType" class="input-field" style="margin-top:4px;" onchange="onTeacherQuestCondChange()">
+                  <option value="play_labs">เล่นและรับ XP มินิเกมครบ X แล็บ</option>
+                  <option value="watch_shorts">รับชมคลิป Shorts ครบ X คลิป</option>
+                  <option value="pass_unit">สอบ Post-test ผ่านหน่วยที่ X</option>
+                  <option value="comment_shorts">แสดงความคิดเห็นคลิป Shorts ครบ X ครั้ง</option>
+                  <option value="like_shorts">กดถูกใจคลิป Shorts ครบ X คลิป</option>
+                  <option value="manual_submit">ภารกิจส่งงาน / กิจกรรมพิเศษ</option>
+                </select>
+              </div>
+              <div id="tqTargetValueWrap">
+                <label id="tqTargetLabel" style="font-size:0.8rem; font-weight:700; color:#334155;">เป้าหมาย:</label>
+                <input type="number" id="tqTargetValue" class="input-field" min="1" max="25" value="3" required style="margin-top:4px;">
+              </div>
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">XP ที่ได้รับ:</label>
+                <input type="number" id="tqXpReward" class="input-field" min="5" max="1000" value="50" required style="margin-top:4px;">
+              </div>
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">ชื่อรางวัล / ฉายา:</label>
+                <input type="text" id="tqRewardTitle" class="input-field" maxlength="60" placeholder="นักเขียนโค้ดดีเด่นประจำสัปดาห์" required style="margin-top:4px;">
+              </div>
+              <div>
+                <label style="font-size:0.8rem; font-weight:700; color:#334155;">รายละเอียดภารกิจ:</label>
+                <input type="text" id="tqDescInput" class="input-field" maxlength="160" placeholder="อธิบายสิ่งที่นักเรียนต้องทำ..." required style="margin-top:4px;">
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
+              <button type="button" id="btnCancelEditQuest" class="btn btn-outline hidden" onclick="resetTeacherQuestForm()">ยกเลิกการแก้ไข</button>
+              <button type="submit" id="btnSaveTeacherQuest" class="btn btn-teacher">
+                <span class="svg-ico" data-svg="plusCircle" data-size="16"></span> สร้างภารกิจและรางวัล
+              </button>
+            </div>
+          </form>
+
+          <div id="teacherQuestsManageList"></div>
+        </div>
+      </div>
+
+      <!-- Tab 4: Live Kahoot Monitor -->
+      <div id="tPaneKahoot" class="hidden animate-fade">
+        <div class="live-kahoot-monitor-box" id="teacherKahootMonitorPanel" style="margin-bottom:0;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.16); padding-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span class="live-dot"></span>
+              <h3 style="font-size: 1.08rem; font-weight: 800; color: #FFFFFF; display:flex; align-items:center; gap:6px;">
+                <span class="svg-ico" data-svg="gamepad" data-size="18"></span> มอนิเตอร์ Kahoot สด
+              </h3>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <span id="teacherActiveRoomsBadge" style="background: rgba(16, 185, 129, 0.25); border: 1px solid #34D399; color: #A7F3D0; padding: 4px 12px; border-radius: 99px; font-size: 0.78rem; font-weight: 700;">
+                ห้องที่กำลังเปิด: 0 ห้อง
+              </span>
+              <button class="btn btn-teacher" style="min-height:34px; padding:4px 12px; font-size:0.78rem;" onclick="simulateLiveKahootForTeacher()">
+                <span class="svg-ico" data-svg="zap" data-size="14"></span> จำลองห้อง Kahoot สด
+              </button>
+              <button class="btn btn-outline" style="min-height:34px; padding:4px 10px; font-size:0.76rem; background:rgba(255,255,255,0.12); color:white; border-color:rgba(255,255,255,0.3);" onclick="clearFinishedKahootSessions()">
+                <span class="svg-ico" data-svg="trash" data-size="14"></span> ล้างห้องที่จบแล้ว
+              </button>
+            </div>
+          </div>
+
+          <div id="teacherKahootMonitorContainer" style="margin-top: 12px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Full My Account Page (User Profile & Activity Hub) -->
+    <section id="accountSection" class="glass-card hidden animate-fade">
+      <div id="accountGuestNotice" class="hidden" style="text-align:center; padding:32px 16px;">
+        <div style="margin:0 auto 12px; display:inline-flex; align-items:center; justify-content:center; width:64px; height:64px; border-radius:18px; background:#EEF2FF; color:#4F46E5;"><span class="svg-ico" data-svg="lock" data-size="30"></span></div>
+        <h2 style="font-size:1.3rem; color:#0F172A; margin-bottom:6px;">เข้าสู่ระบบเพื่อใช้งานหน้าบัญชีของฉัน</h2>
+        <p style="font-size:0.9rem; color:#64748B; max-width:460px; margin:0 auto 16px;">
+          เข้าสู่ระบบหรือสมัครบัญชีใหม่เพื่อบันทึกประวัติการเข้าเรียน คะแนนสอบ 5 หน่วย เหรียญรางวัล รางวัลจากครู และคลิป Shorts ที่กดถูกใจ
+        </p>
+        <button class="btn btn-primary" onclick="openLoginModal()"><span class="svg-ico" data-svg="logIn" data-size="16"></span> เข้าสู่ระบบ / สมัครสมาชิก</button>
+      </div>
+
+      <div id="accountAuthenticatedView" class="hidden">
+        <div class="account-hero-card">
+          <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+            <div class="account-hero-avatar-wrap" onclick="triggerAvatarFilePicker()" title="คลิกเพื่อเพิ่มหรือเปลี่ยนรูปโปรไฟล์">
+              <div id="accountPageAvatar" class="account-avatar" style="width:68px; height:68px; font-size:1.55rem; border:2.5px solid rgba(255,255,255,0.5);">U</div>
+              <button type="button" class="avatar-edit-badge" aria-label="เปลี่ยนรูปโปรไฟล์" onclick="event.stopPropagation(); triggerAvatarFilePicker();">
+                <span class="svg-ico" data-svg="camera" data-size="13"></span>
+              </button>
+            </div>
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2 id="accountPageName" style="font-size:1.35rem; font-weight:800;">ชื่อผู้ใช้งาน</h2>
+                <span class="level-badge-pill" id="accountPageLevelPill">Lv.1 C Novice</span>
+              </div>
+              <div id="accountPageEmail" style="font-size:0.84rem; color:#C7D2FE; margin-top:2px;">email@example.com</div>
+              <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:8px;">
+                <span id="accountPageYearBadge" class="level-badge-pill">ปวช.1</span>
+                <span id="accountPageStreakBadge" class="level-badge-pill"><span class="svg-ico" data-svg="flame" data-size="14"></span> 0 วันต่อเนื่อง</span>
+                <span id="accountPageXpBadge" class="level-badge-pill"><span class="svg-ico" data-svg="star" data-size="14"></span> 0 XP</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px; min-width:200px;">
+            <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:#E0E7FF; font-weight:600;">
+              <span>ระดับถัดไป</span>
+              <span id="accountNextLevelXp">0 / 100 XP</span>
+            </div>
+            <div style="width:100%; height:8px; background:rgba(255,255,255,0.2); border-radius:99px; overflow:hidden;">
+              <div id="accountLevelProgFill" style="height:100%; width:0%; background:#34D399; transition:width 0.4s ease;"></div>
+            </div>
+            <div style="display:flex; gap:8px; margin-top:4px;">
+              <button class="btn btn-outline" style="flex:1; min-height:36px; background:rgba(255,255,255,0.14); color:#FFFFFF; border-color:rgba(255,255,255,0.3); font-size:0.8rem;" onclick="resumeLastLearningPoint()">
+                <span class="svg-ico" data-svg="play" data-size="14"></span> เรียนต่อ
+              </button>
+              <button class="btn btn-danger" style="min-height:36px; font-size:0.8rem;" onclick="handleLogout()">
+                ออกจากระบบ
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="account-tabs-bar">
+          <button class="account-subtab-btn active" id="accTabProfile" onclick="switchAccountSubtab('profile')"><span class="svg-ico" data-svg="user" data-size="15"></span> ข้อมูลส่วนตัว &amp; แก้ไข</button>
+          <button class="account-subtab-btn" id="accTabLiked" onclick="switchAccountSubtab('liked')"><span class="svg-ico" data-svg="heart" data-size="15" style="color:#EF4444;"></span> คลิปที่ถูกใจ <span class="teacher-tab-count" id="accLikedCountBadge">0</span></button>
+          <button class="account-subtab-btn" id="accTabHistory" onclick="switchAccountSubtab('history')"><span class="svg-ico" data-svg="award" data-size="15"></span> ประวัติการเรียน &amp; เหรียญรางวัล</button>
+        </div>
+
+        <!-- Subtab 1: Profile & Edit -->
+        <div id="accPanelProfile" class="animate-fade">
+          <input type="file" id="avatarFileInput" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" onchange="handleAvatarFileSelected(this.files[0])">
+
+          <div class="avatar-studio-card" id="avatarDropzoneCard"
+               ondragover="event.preventDefault(); this.classList.add('dragover');"
+               ondragleave="this.classList.remove('dragover');"
+               ondrop="event.preventDefault(); this.classList.remove('dragover'); if(event.dataTransfer.files[0]) handleAvatarFileSelected(event.dataTransfer.files[0]);">
+            <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap; flex:1; min-width:240px;">
+              <div id="accProfileAvatarPreview" class="account-avatar avatar-preview-lg">U</div>
+              <div style="flex:1; min-width:190px;">
+                <h3 style="font-size:1.05rem; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:7px;">
+                  <span class="svg-ico" data-svg="image" data-size="18" style="color:#4F46E5;"></span> รูปโปรไฟล์ของฉัน
+                </h3>
+                <p id="accAvatarStatusText" style="font-size:0.82rem; color:#475569; margin-top:3px; line-height:1.5;">
+                  เพิ่มรูปโปรไฟล์ส่วนตัวของคุณ เพื่อแสดงบนแถบเมนู หน้าบัญชี และกระดานอันดับ
+                </p>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" id="btnChooseAvatar" onclick="triggerAvatarFilePicker()">
+                <span class="svg-ico" data-svg="camera" data-size="16"></span> เพิ่ม / เปลี่ยนรูปโปรไฟล์
+              </button>
+              <button type="button" class="btn btn-outline hidden" id="btnRemoveAvatar" style="color:#E11D48; border-color:#FECDD3;" onclick="handleRemoveAvatar()">
+                <span class="svg-ico" data-svg="trash" data-size="15"></span> ลบรูปโปรไฟล์
+              </button>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:18px;">
+            <form onsubmit="handleAccountPageProfileSave(event)" style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:16px; padding:18px;">
+              <h3 style="font-size:1.05rem; font-weight:800; margin-bottom:12px; color:#0F172A; display:flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="edit2" data-size="17" style="color:#4F46E5;"></span> แก้ไขข้อมูลส่วนตัว</h3>
+              <label style="font-size:0.82rem; font-weight:700; color:#334155;">ชื่อ - นามสกุล:</label>
+              <input type="text" id="accEditName" class="input-field" required style="margin-top:4px;">
+
+              <div id="accEditYearWrap">
+                <label style="font-size:0.82rem; font-weight:700; color:#334155;">ระดับชั้นปีการศึกษา:</label>
+                <select id="accEditYear" class="input-field" style="margin-top:4px;">
+                  <option value="ปวช.1">ปวช.1</option>
+                  <option value="ปวช.2">ปวช.2</option>
+                  <option value="ปวช.3">ปวช.3</option>
+                  <option value="ปวส.1">ปวส.1</option>
+                  <option value="ปวส.2">ปวส.2</option>
+                </select>
+              </div>
+
+              <div id="accEditPassWrap">
+                <label style="font-size:0.82rem; font-weight:700; color:#334155;">เปลี่ยนรหัสผ่านใหม่:</label>
+                <div class="password-wrap" style="margin-top:4px;">
+                  <input type="password" id="accEditNewPass" class="input-field" placeholder="เว้นว่างหากไม่ต้องการเปลี่ยน (อย่างน้อย 6 ตัวอักษร)" minlength="6">
+                  <button type="button" class="password-eye-btn" onclick="togglePasswordField('accEditNewPass', this)"><span class="svg-ico" data-svg="eye" data-size="16"></span></button>
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary" style="width:100%; margin-top:8px;"><span class="svg-ico" data-svg="save" data-size="16"></span> บันทึกการเปลี่ยนแปลง</button>
+            </form>
+
+            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:16px; padding:18px;">
+              <h3 style="font-size:1.05rem; font-weight:800; margin-bottom:12px; color:#0F172A; display:flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="mapPin" data-size="17" style="color:#4F46E5;"></span> ตำแหน่งการเรียนล่าสุด &amp; สถิติแล็บ</h3>
+              <div id="accLastPositionSummary" style="font-size:0.88rem; color:#334155; line-height:1.7;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtab 2: Liked & Received Shorts -->
+        <div id="accPanelLiked" class="hidden animate-fade">
+          <div id="accReceivedShortsSection" class="hidden" style="margin-bottom:20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <h3 style="font-size:1.05rem; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:6px;">
+                <span class="svg-ico" data-svg="send" data-size="17" style="color:#4F46E5;"></span> คลิปสั้นที่ได้รับจากเพื่อน
+              </h3>
+            </div>
+            <div id="accReceivedShortsContainer"></div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+            <h3 style="font-size:1.05rem; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="heart" data-size="18" style="color:#EF4444;"></span> คลิปสั้นที่กดถูกใจ</h3>
+          </div>
+          <div id="accLikedShortsContainer"></div>
+        </div>
+
+        <!-- Subtab 3: History, Scores, Badges & Teacher Rewards -->
+        <div id="accPanelHistory" class="hidden animate-fade">
+          <h3 style="font-size:1.05rem; font-weight:800; color:#0F172A; margin-bottom:10px; display:flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="award" data-size="18" style="color:#4F46E5;"></span> เหรียญรางวัลความสำเร็จ</h3>
+          <div class="badges-grid" id="accBadgesGrid"></div>
+
+          <div id="accTeacherRewardsBox" class="hidden" style="margin-bottom:18px;">
+            <h3 style="font-size:1.05rem; font-weight:800; color:#0F172A; margin-bottom:10px; display:flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="gift" data-size="18" style="color:#7C3AED;"></span> รางวัลและฉายาพิเศษจากครูผู้สอน</h3>
+            <div id="accCustomRewardsList" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+          </div>
+
+          <h3 style="font-size:1.05rem; font-weight:800; color:#0F172A; margin:16px 0 10px; display:flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="barChart" data-size="18" style="color:#4F46E5;"></span> คะแนนสอบ Pre-test &amp; Post-test ทั้ง 5 หน่วย</h3>
+          <div class="table-scroll-wrap" style="border-radius:12px; border:1px solid #E2E8F0; margin-bottom:18px;">
+            <table class="teacher-report-table has-sticky-col-1">
+              <thead>
+                <tr>
+                  <th style="text-align:left;">หน่วยการเรียนรู้</th>
+                  <th>ก่อนเรียน</th>
+                  <th>หลังเรียน</th>
+                  <th>หัวข้อที่ปลดล็อก</th>
+                  <th>สถานะ</th>
+                </tr>
+              </thead>
+              <tbody id="accUnitScoresTbody"></tbody>
+            </table>
+          </div>
+
+          <h3 style="font-size:1.05rem; font-weight:800; color:#0F172A; margin-bottom:10px; display:flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="clock" data-size="18" style="color:#4F46E5;"></span> ไทม์ไลน์ประวัติการเข้าเรียนตามลำดับ</h3>
+          <div class="timeline-list" id="accActivityTimeline"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ==============================================================
+       MODALS: LOGIN / PROFILE / SHORTS UPLOAD / SHORTS PLAYER / CONFIRM
+       ============================================================== -->
+
+  <!-- Modal: Account Login & Registration -->
+  <div class="modal-backdrop hidden" id="loginModal" role="dialog" aria-modal="true" onclick="if(event.target === this) closeLoginModal()">
+    <div class="modal-panel">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <div>
+          <h3 style="font-size: 1.18rem; font-weight: 800; color: #0F172A;">เข้าสู่ระบบและสมัครสมาชิก</h3>
+        </div>
+        <button class="btn btn-outline" style="min-height:32px; width:32px; padding:0; border-radius:50%;" onclick="closeLoginModal()" aria-label="ปิด"><span class="svg-ico" data-svg="x" data-size="16"></span></button>
+      </div>
+
+      <div class="role-switcher-tabs">
+        <button class="role-tab-btn active" id="tabStudentBtn" onclick="switchLoginRole('student')"><span class="svg-ico" data-svg="graduationCap" data-size="16"></span> นักเรียน / นักศึกษา</button>
+        <button class="role-tab-btn" id="tabTeacherBtn" onclick="switchLoginRole('teacher')"><span class="svg-ico" data-svg="shield" data-size="16"></span> ครูผู้สอน</button>
+      </div>
+
+      <div id="loginErrorBanner" class="auth-error-banner hidden"></div>
+
+      <!-- Student Auth Container (Sign In + Register tabs) -->
+      <div id="studentAuthPane">
+        <div class="role-switcher-tabs" style="background: #F8FAFC; border: 1px solid #E2E8F0; margin-bottom: 12px;">
+          <button type="button" class="role-tab-btn active" id="subTabStudentSignIn" onclick="switchStudentAuthMode('signin')">เข้าสู่ระบบ</button>
+          <button type="button" class="role-tab-btn" id="subTabStudentRegister" onclick="switchStudentAuthMode('register')">สมัครบัญชีใหม่</button>
+        </div>
+
+        <!-- Student Sign In Form -->
+        <form id="formStudentSignIn" onsubmit="handleStudentSignIn(event)">
+          <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">อีเมลผู้เรียน:</label>
+          <input type="email" id="signInStudentEmail" class="input-field" placeholder="example@college.ac.th" required style="margin-top: 4px;">
+
+          <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">รหัสผ่าน:</label>
+          <div class="password-wrap" style="margin-top: 4px;">
+            <input type="password" id="signInStudentPass" class="input-field" placeholder="กรอกรหัสผ่านของคุณ" required>
+            <button type="button" class="password-eye-btn" onclick="togglePasswordField('signInStudentPass', this)"><span class="svg-ico" data-svg="eye" data-size="16"></span></button>
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">เข้าสู่ระบบนักเรียน</button>
+          <p style="font-size: 0.76rem; color: #64748B; text-align: center; margin-top: 10px;">
+            ยังไม่มีบัญชี? <a href="#" onclick="switchStudentAuthMode('register'); return false;" style="color:#4F46E5; font-weight:700;">สมัครบัญชีใหม่</a>
+          </p>
+        </form>
+
+        <!-- Student Register Form -->
+        <form id="formStudentRegister" class="hidden" onsubmit="handleStudentRegister(event)">
+          <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">อีเมลผู้ใช้งาน:</label>
+          <input type="email" id="regStudentEmail" class="input-field" placeholder="เช่น kwan@college.ac.th" required style="margin-top: 4px;">
+
+          <div class="reg-name-year-grid">
+            <div>
+              <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">ชื่อ - นามสกุล:</label>
+              <input type="text" id="regStudentName" class="input-field" placeholder="ขวัญใจ สดใส" required style="margin-top: 4px;">
+            </div>
+            <div>
+              <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">ระดับชั้นปี:</label>
+              <select id="regStudentYear" class="input-field" required style="margin-top: 4px;">
+                <option value="" disabled selected>-- เลือก --</option>
+                <option value="ปวช.1">ปวช.1</option>
+                <option value="ปวช.2">ปวช.2</option>
+                <option value="ปวช.3">ปวช.3</option>
+                <option value="ปวส.1">ปวส.1</option>
+                <option value="ปวส.2">ปวส.2</option>
+              </select>
+            </div>
+          </div>
+
+          <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">ตั้งรหัสผ่าน:</label>
+          <div class="password-wrap" style="margin-top: 4px;">
+            <input type="password" id="regStudentPass" class="input-field" placeholder="อย่างน้อย 6 ตัวอักษร" minlength="6" required>
+            <button type="button" class="password-eye-btn" onclick="togglePasswordField('regStudentPass', this)"><span class="svg-ico" data-svg="eye" data-size="16"></span></button>
+          </div>
+
+          <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">ยืนยันรหัสผ่าน:</label>
+          <div class="password-wrap" style="margin-top: 4px;">
+            <input type="password" id="regStudentPassConfirm" class="input-field" placeholder="กรอกรหัสผ่านซ้ำ" minlength="6" required>
+            <button type="button" class="password-eye-btn" onclick="togglePasswordField('regStudentPassConfirm', this)"><span class="svg-ico" data-svg="eye" data-size="16"></span></button>
+          </div>
+
+          <button type="submit" class="btn btn-success" style="width: 100%; margin-top: 6px;">สร้างบัญชีและเข้าสู่ระบบ</button>
+        </form>
+      </div>
+
+      <!-- Teacher Auth Form (Firebase Auth Sign-In / Register with Admin Setup Code + Local Fallback) -->
+      <form id="formTeacher" class="hidden" onsubmit="handleTeacherLogin(event)">
+        <div class="role-switcher-tabs" id="teacherAuthSubTabs" style="background: #F8FAFC; border: 1px solid #E2E8F0; margin-bottom: 10px;">
+          <button type="button" class="role-tab-btn active teacher-mode" id="subTabTeacherSignIn" onclick="switchTeacherAuthMode('signin')">เข้าสู่ระบบครู</button>
+          <button type="button" class="role-tab-btn" id="subTabTeacherRegister" onclick="switchTeacherAuthMode('register')">สมัครบัญชีครู</button>
+        </div>
+
+        <div id="teacherAuthModeBanner" style="background:#F5F3FF; border:1px solid #DDD6FE; border-radius:12px; padding:9px 12px; font-size:0.78rem; color:#5B21B6; margin-bottom:10px; display:flex; align-items:center; gap:7px; font-weight:700;">
+          <span class="svg-ico" data-svg="shield" data-size="15"></span>
+          <span>ระบบยืนยันตัวตนครูผู้สอนที่ปลอดภัย</span>
+        </div>
+
+        <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">อีเมลครูผู้สอน:</label>
+        <input type="email" id="loginTeacherEmail" class="input-field" placeholder="teacher@school.ac.th" required style="margin-top: 4px;">
+
+        <div id="teacherNameWrap" class="hidden">
+          <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">ชื่ออาจารย์ผู้สอน:</label>
+          <input type="text" id="loginTeacherName" class="input-field" placeholder="เช่น อ.กัญญาพัชร" style="margin-top: 4px;">
+        </div>
+
+        <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">รหัสผ่านครูผู้สอน:</label>
+        <div class="password-wrap" style="margin-top: 4px;">
+          <input type="password" id="loginTeacherKey" class="input-field" placeholder="อย่างน้อย 6 ตัวอักษร" minlength="6" required>
+          <button type="button" class="password-eye-btn" onclick="togglePasswordField('loginTeacherKey', this)"><span class="svg-ico" data-svg="eye" data-size="16"></span></button>
+        </div>
+
+        <div id="teacherPassConfirmWrap" class="hidden">
+          <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">ยืนยันรหัสผ่านครู:</label>
+          <div class="password-wrap" style="margin-top: 4px;">
+            <input type="password" id="loginTeacherKeyConfirm" class="input-field" placeholder="กรอกรหัสผ่านซ้ำ" minlength="6">
+            <button type="button" class="password-eye-btn" onclick="togglePasswordField('loginTeacherKeyConfirm', this)"><span class="svg-ico" data-svg="eye" data-size="16"></span></button>
+          </div>
+        </div>
+
+        <div id="teacherAdminCodeWrap" class="hidden">
+          <label style="font-size: 0.82rem; font-weight: 700; color: #334155;">รหัสยืนยันสิทธิ์สถาบัน (Admin Setup Code):</label>
+          <div class="password-wrap" style="margin-top: 4px;">
+            <input type="password" id="loginTeacherAdminCode" class="input-field" placeholder="กรอกรหัสยืนยันสิทธิ์จากผู้ดูแลระบบ" autocomplete="off">
+            <button type="button" class="password-eye-btn" onclick="togglePasswordField('loginTeacherAdminCode', this)"><span class="svg-ico" data-svg="eye" data-size="16"></span></button>
+          </div>
+        </div>
+
+        <small id="teacherAuthSetupHint" style="font-size: 0.76rem; color: #64748B; display: block; margin-bottom: 12px;"></small>
+
+        <button type="submit" id="btnTeacherAuthSubmit" class="btn btn-teacher" style="width: 100%;">เข้าสู่ระบบครูผู้สอน</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Account Profile & Quick Management -->
+  <div class="modal-backdrop hidden" id="profileModal" role="dialog" aria-modal="true" onclick="if(event.target === this) closeProfileModal()">
+    <div class="modal-panel" style="max-width: 440px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3 style="font-size:1.15rem; font-weight:800; color:#0F172A;">ข้อมูลบัญชีผู้ใช้งาน</h3>
+        <button class="btn btn-outline" style="min-height:32px; width:32px; padding:0; border-radius:50%;" onclick="closeProfileModal()" aria-label="ปิด"><span class="svg-ico" data-svg="x" data-size="16"></span></button>
+      </div>
+
+      <div style="display:flex; align-items:center; gap:14px; background:#F8FAFC; padding:14px; border-radius:16px; border:1px solid #E2E8F0; margin-bottom:14px;">
+        <div id="profileModalAvatar" class="account-avatar" style="width:50px; height:50px; font-size:1.25rem;">U</div>
+        <div>
+          <div id="profileModalName" style="font-size:1.05rem; font-weight:800; color:#0F172A;">ชื่อผู้ใช้</div>
+          <div id="profileModalEmail" style="font-size:0.8rem; color:#64748B;">email@example.com</div>
+          <span id="profileModalBadge" class="account-role-badge badge-student" style="margin-top:4px;">นักเรียน</span>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-outline" style="width:100%; margin-bottom:10px; font-size:0.84rem;" onclick="closeProfileModal(); switchNav('account');">
+        <span class="svg-ico" data-svg="user" data-size="15"></span> เปิดหน้าบัญชีของฉัน
+      </button>
+
+      <div id="profileTeacherActions" class="hidden" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;">
+        <button class="btn btn-danger" style="background:linear-gradient(135deg,#FF0033,#DC2626); width:100%;" onclick="closeProfileModal(); openShortUploadModal();">
+          <span class="svg-ico" data-svg="film" data-size="15"></span> อัปโหลดคลิปสั้นใหม่
+        </button>
+        <button class="btn btn-teacher" style="width:100%;" onclick="closeProfileModal(); switchNav('teacher');">
+          <span class="svg-ico" data-svg="layoutGrid" data-size="15"></span> เปิดแผงควบคุมครูผู้สอน
+        </button>
+      </div>
+
+      <form id="profileUpdateForm" onsubmit="handleProfileUpdate(event)" style="border-top:1px solid #E2E8F0; padding-top:12px;">
+        <label style="font-size:0.8rem; font-weight:700; color:#475569;">แก้ไขชื่อแสดงผล:</label>
+        <input type="text" id="profileEditName" class="input-field" required style="margin-top:4px;">
+        <div id="profileEditYearWrap">
+          <label style="font-size:0.8rem; font-weight:700; color:#475569;">แก้ไขชั้นปี:</label>
+          <select id="profileEditYear" class="input-field" style="margin-top:4px;">
+            <option value="ปวช.1">ปวช.1</option>
+            <option value="ปวช.2">ปวช.2</option>
+            <option value="ปวช.3">ปวช.3</option>
+            <option value="ปวส.1">ปวส.1</option>
+            <option value="ปวส.2">ปวส.2</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:6px;">
+          <button type="submit" class="btn btn-primary" style="flex:1;">บันทึกการแก้ไข</button>
+          <button type="button" class="btn btn-outline" style="color:#E11D48; border-color:#FECDD3;" onclick="closeProfileModal(); handleLogout();">ออกจากระบบ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Teacher Upload Short Video -->
+  <div class="modal-backdrop hidden" id="shortUploadModal" role="dialog" aria-modal="true" onclick="if(event.target === this) closeShortUploadModal()">
+    <div class="modal-panel" style="max-width: 540px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <div>
+          <h3 style="font-size:1.15rem; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:8px;">
+            <span style="display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; border-radius:7px; background:#FF0033; color:white;"><span class="svg-ico" data-svg="play" data-size="13"></span></span>
+            อัปโหลดคลิปสั้น
+          </h3>
+          <p style="font-size:0.78rem; color:#64748B;">ความยาวสูงสุด <b>60 วินาที</b> · คุณภาพสูงสุด <b>480p</b></p>
+        </div>
+        <button class="btn btn-outline" id="btnCloseUploadModal" style="min-height:32px; width:32px; padding:0; border-radius:50%;" onclick="closeShortUploadModal()" aria-label="ปิด"><span class="svg-ico" data-svg="x" data-size="16"></span></button>
+      </div>
+
+      <input type="file" id="shortFileInput" accept="video/mp4,video/webm,video/quicktime,video/*" class="hidden" onchange="handleShortFilePicked(this.files[0])">
+
+      <div class="upload-dropzone" id="shortDropzone" onclick="document.getElementById('shortFileInput').click()"
+           ondragover="event.preventDefault(); this.classList.add('dragover');"
+           ondragleave="this.classList.remove('dragover');"
+           ondrop="event.preventDefault(); this.classList.remove('dragover'); if(event.dataTransfer.files[0]) handleShortFilePicked(event.dataTransfer.files[0]);">
+        <div style="margin:0 auto 8px; display:inline-flex; align-items:center; justify-content:center; width:46px; height:46px; border-radius:12px; background:#EEF2FF; color:#4F46E5;"><span class="svg-ico" data-svg="upload" data-size="24"></span></div>
+        <div style="font-weight:700; color:#1E293B; font-size:0.92rem;">คลิกเพื่อเลือกไฟล์วิดีโอ หรือลากไฟล์มาวาง</div>
+        <div style="font-size:0.78rem; color:#64748B; margin-top:4px;">MP4, WebM, MOV · สูงสุด 60 วินาที · 480p</div>
+      </div>
+
+      <div id="shortInspectionBox" class="hidden" style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:14px; padding:12px; margin-bottom:12px;">
+        <div style="display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap;">
+          <div style="width:90px; aspect-ratio:9/16; border-radius:10px; overflow:hidden; background:#0F172A; flex-shrink:0; border:1px solid #CBD5E1;">
+            <canvas id="shortThumbPreviewCanvas" style="width:100%; height:100%; object-fit:cover; display:block;"></canvas>
+          </div>
+          <div style="flex:1; min-width:190px; font-size:0.82rem;">
+            <div id="shortFileNameText" style="font-weight:700; color:#0F172A; word-break:break-all; margin-bottom:6px;">video.mp4</div>
+            <div id="shortDurationBadge" style="margin-bottom:4px; display:flex; align-items:center; gap:5px;">กำลังตรวจสอบความยาว...</div>
+            <div id="shortResolutionBadge" style="margin-bottom:8px; display:flex; align-items:center; gap:5px;">กำลังตรวจสอบความละเอียด...</div>
+            <div id="shortThumbScrubWrap" class="hidden">
+              <label style="font-size:0.74rem; font-weight:700; color:#475569;">เลือกภาพหน้าปกจากวินาทีที่ <span id="shortThumbSecVal">0.5</span>s:</label>
+              <input type="range" id="shortThumbScrubber" min="0" max="10" step="0.1" value="0.5" class="slider-ui" style="margin-top:4px;" oninput="updateShortThumbFromTime(this.value)">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <form id="shortUploadForm" onsubmit="handleShortUploadSubmit(event)">
+        <label style="font-size:0.82rem; font-weight:700; color:#334155;">ชื่อหัวข้อคลิปสั้น:</label>
+        <input type="text" id="shortTitleInput" class="input-field" maxlength="90" placeholder="เช่น เทคนิคการใช้ for loop" required style="margin-top:4px;">
+
+        <label style="font-size:0.82rem; font-weight:700; color:#334155;">หมวดหมู่หน่วยการเรียนรู้:</label>
+        <select id="shortUnitInput" class="input-field" style="margin-top:4px;">
+          <option value="all">ทั่วไป / รวมทุกหน่วยภาษา C</option>
+          <option value="1">หน่วยที่ 1: การเขียนโปรแกรมภาษาคอมพิวเตอร์</option>
+          <option value="2">หน่วยที่ 2: โครงสร้างภาษาซี และชนิดข้อมูล</option>
+          <option value="3">หน่วยที่ 3: คำสั่งเงื่อนไข if / else / switch</option>
+          <option value="4">หน่วยที่ 4: คำสั่งวนซ้ำ for / while / do-while</option>
+          <option value="5">หน่วยที่ 5: ตัวแปรอาร์เรย์และสตริง</option>
+        </select>
+
+        <!-- Cross-OS Video Compatibility Notice -->
+        <div id="shortCompatWarningBanner" class="hidden" style="background:#FFFBEB; border:1px solid #FDE68A; color:#92400E; padding:9px 11px; border-radius:10px; font-size:0.78rem; line-height:1.45; margin-bottom:10px;"></div>
+
+        <!-- Transcode / Upload Progress -->
+        <div id="shortUploadProgressWrap" class="hidden" style="background:#EEF2FF; border:1px solid #C7D2FE; padding:10px 12px; border-radius:12px; margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; font-size:0.8rem; font-weight:700; color:#3730A3; margin-bottom:6px;">
+            <span id="shortProgressLabel">กำลังประมวลผลคลิปเป็น 480p...</span>
+            <span id="shortProgressPct">0%</span>
+          </div>
+          <div style="width:100%; height:8px; background:#C7D2FE; border-radius:99px; overflow:hidden;">
+            <div id="shortProgressBar" style="height:100%; width:0%; background:#4F46E5; transition:width 0.2s ease;"></div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
+          <button type="button" class="btn btn-outline" id="btnCancelUploadShort" onclick="closeShortUploadModal()">ยกเลิก</button>
+          <button type="submit" class="btn btn-danger" id="btnSubmitUploadShort" disabled style="background: linear-gradient(135deg, #FF0033, #DC2626);">
+            เผยแพร่คลิปสั้น
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Teacher Edit Short Video Metadata -->
+  <div class="modal-backdrop hidden" id="shortEditModal" role="dialog" aria-modal="true" onclick="if(event.target === this) closeShortEditModal()">
+    <div class="modal-panel" style="max-width: 420px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="font-size:1.1rem; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="edit2" data-size="18" style="color:#4F46E5;"></span> แก้ไขข้อมูลคลิปสั้น</h3>
+        <button class="btn btn-outline" style="min-height:32px; width:32px; padding:0; border-radius:50%;" onclick="closeShortEditModal()" aria-label="ปิด"><span class="svg-ico" data-svg="x" data-size="16"></span></button>
+      </div>
+      <form onsubmit="handleShortEditSubmit(event)">
+        <input type="hidden" id="editShortId">
+        <label style="font-size:0.82rem; font-weight:700; color:#334155;">ชื่อหัวข้อคลิป:</label>
+        <input type="text" id="editShortTitle" class="input-field" maxlength="90" required style="margin-top:4px;">
+        <label style="font-size:0.82rem; font-weight:700; color:#334155;">หมวดหมู่หน่วยการเรียนรู้:</label>
+        <select id="editShortUnit" class="input-field" style="margin-top:4px;">
+          <option value="all">ทั่วไป / รวมทุกหน่วยภาษา C</option>
+          <option value="1">หน่วยที่ 1</option>
+          <option value="2">หน่วยที่ 2</option>
+          <option value="3">หน่วยที่ 3</option>
+          <option value="4">หน่วยที่ 4</option>
+          <option value="5">หน่วยที่ 5</option>
+        </select>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+          <button type="button" class="btn btn-outline" onclick="closeShortEditModal()">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Vertical Shorts Video Player (TikTok-style Fullscreen Immersion) -->
+  <div class="shorts-player-backdrop hidden" id="shortPlayerModal" role="dialog" aria-modal="true" onclick="if(event.target === this) closeShortPlayer()">
+    <div class="shorts-player-layout">
+      <div class="shorts-player-frame" id="shortsPlayerFrame">
+        <div class="shorts-player-topbar">
+          <div class="shorts-topbar-left">
+            <span class="shorts-brand-pill">Shorts</span>
+            <span id="playerQualityBadge" class="shorts-quality-pill">480p</span>
+          </div>
+          <div class="shorts-topbar-right">
+            <button type="button" class="shorts-topbar-all-btn" onclick="closeShortPlayer(); openAllShortsModal();" title="ดูคลังคลิปสั้นทั้งหมด">
+              <span class="svg-ico" data-svg="layoutGrid" data-size="14"></span> ดูทั้งหมด
+            </button>
+            <button type="button" class="shorts-icon-btn shorts-top-circle-btn" id="btnShortMute" onclick="toggleShortMute()" title="เปิด/ปิดเสียง">
+              <span id="shortMuteIcon" class="svg-ico" data-svg="volume2" data-size="17"></span>
+            </button>
+            <button class="shorts-icon-btn shorts-top-circle-btn hidden" id="btnPlayerTeacherDelete" onclick="deleteShortFromPlayer()" title="ลบคลิปนี้" style="background:rgba(239,68,68,0.85); color:white;">
+              <span class="svg-ico" data-svg="trash" data-size="16"></span>
+            </button>
+            <button class="shorts-icon-btn shorts-top-circle-btn" onclick="closeShortPlayer()" title="ปิดเครื่องเล่น">
+              <span class="svg-ico" data-svg="x" data-size="18"></span>
+            </button>
+          </div>
+        </div>
+
+        <video id="shortsVideoElement" class="shorts-player-video" preload="auto" playsinline webkit-playsinline loop onclick="toggleShortPlayPause()"></video>
+
+        <!-- Buffering Status Indicator (Hidden once canplay/playing fires) -->
+        <div id="shortBufferingIndicator" class="hidden" style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); background:rgba(0,0,0,0.62); backdrop-filter:blur(6px); color:#FFFFFF; padding:8px 14px; border-radius:999px; font-size:0.78rem; font-weight:700; display:inline-flex; align-items:center; gap:7px; z-index:4; pointer-events:none; box-shadow:0 6px 20px rgba(0,0,0,0.45);">
+          <span class="svg-ico" data-svg="clock" data-size="14"></span>
+          <span>กำลังโหลดวิดีโอ...</span>
+        </div>
+
+        <!-- Center Pause Indicator (TikTok-style tap to pause/play) -->
+        <button type="button" id="shortPlayStateOverlay" class="shorts-play-state-overlay hidden" onclick="toggleShortPlayPause()" aria-label="เล่นวิดีโอต่อ">
+          <span class="shorts-play-state-circle">
+            <span class="svg-ico" data-svg="play" data-size="34"></span>
+          </span>
+        </button>
+
+        <div class="shorts-player-bottom">
+          <div id="playerShortUnitTag" class="shorts-bottom-unit-tag">ทั่วไป</div>
+          <h4 id="playerShortTitle" class="shorts-bottom-title">ชื่อคลิป</h4>
+          <div id="playerShortMeta" class="shorts-bottom-meta">โดย ครูผู้สอน · การดู 0 ครั้ง</div>
+        </div>
+
+        <!-- TikTok Ultra-Thin Bottom Progress Bar -->
+        <div id="shortProgressTrack" class="shorts-progress-track" title="แตะเพื่อกรอเวลา">
+          <div id="shortProgressFill" class="shorts-progress-fill"></div>
+        </div>
+
+        <!-- Comments Slide-up Drawer -->
+        <div id="shortCommentsDrawer" class="shorts-comments-drawer hidden">
+          <div class="shorts-comments-head">
+            <span style="display:inline-flex; align-items:center; gap:6px;"><span class="svg-ico" data-svg="messageCircle" data-size="16"></span> ความคิดเห็น <span class="teacher-tab-count" style="background:rgba(255,255,255,0.16); color:white;" id="shortCommentsHeaderCount">0</span></span>
+            <button type="button" class="shorts-icon-btn" style="background:rgba(255,255,255,0.12); color:white; width:28px; height:28px;" onclick="toggleShortCommentsDrawer(false)">
+              <span class="svg-ico" data-svg="x" data-size="15"></span>
+            </button>
+          </div>
+          <div id="shortCommentsList" class="shorts-comments-list"></div>
+          <form id="shortCommentForm" class="shorts-comment-form" onsubmit="handleShortCommentSubmit(event)">
+            <input type="text" id="shortCommentInput" class="input-field short-comment-input" maxlength="240" placeholder="แสดงความคิดเห็น..." required>
+            <button type="submit" class="btn btn-primary" style="min-height:38px; padding:6px 14px;">
+              <span class="svg-ico" data-svg="send" data-size="15"></span> ส่ง
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div class="shorts-player-side-actions">
+        <button class="shorts-side-circle-btn shorts-nav-arrow-btn" id="btnShortPrev" onclick="navigateShortPlayer(-1)" title="คลิปก่อนหน้า"><span class="svg-ico" data-svg="chevronUp" data-size="20"></span></button>
+        <div class="shorts-action-unit">
+          <button class="shorts-side-circle-btn shorts-tiktok-btn" id="btnShortLike" onclick="toggleCurrentShortLike()" title="ถูกใจ">
+            <span id="shortLikeIcon" class="svg-ico" data-svg="heart" data-size="24"></span>
+          </button>
+          <span id="shortLikeCount" class="shorts-side-stat">0</span>
+        </div>
+        <div class="shorts-action-unit">
+          <button class="shorts-side-circle-btn shorts-tiktok-btn" id="btnShortComment" onclick="toggleShortCommentsDrawer()" title="ความคิดเห็น">
+            <span class="svg-ico" data-svg="messageCircle" data-size="24"></span>
+          </button>
+          <span id="shortCommentCount" class="shorts-side-stat">0</span>
+        </div>
+        <div class="shorts-action-unit">
+          <button class="shorts-side-circle-btn shorts-tiktok-btn" id="btnShortShare" onclick="shareCurrentShort()" title="แชร์คลิปนี้">
+            <span class="svg-ico" data-svg="share2" data-size="24"></span>
+          </button>
+          <span id="shortShareCount" class="shorts-side-stat">0</span>
+        </div>
+        <button class="shorts-side-circle-btn shorts-nav-arrow-btn" id="btnShortNext" onclick="navigateShortPlayer(1)" title="คลิปถัดไป"><span class="svg-ico" data-svg="chevronDown" data-size="20"></span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Browse All Shorts Grid -->
+  <div class="modal-backdrop hidden" id="shortAllModal" role="dialog" aria-modal="true" onclick="if(event.target === this) closeAllShortsModal()">
+    <div class="modal-panel" style="max-width: 880px; background: #0F0F0F; color: #F4F4F5; border: 1px solid #27272A;">
+      <div class="all-shorts-modal-head">
+        <div class="all-shorts-modal-title-row" style="display:flex; align-items:center; gap:8px;">
+          <span style="background:#FF0033; color:white; padding:3px 9px; border-radius:6px; font-size:0.78rem; font-weight:800;">Shorts</span>
+          <h3 style="font-size:1.15rem; font-weight:800; display:flex; align-items:center; gap:8px;">คลังคลิปสั้นทั้งหมด <span class="teacher-tab-count" style="background:#27272A; color:#F4F4F5;" id="allShortsTotalCount">0</span></h3>
+        </div>
+        <div class="all-shorts-modal-actions">
+          <select id="allShortsUnitFilter" class="shorts-filter-select" onchange="resetAllShortsPaginationAndRender()">
+            <option value="all">ทุกหน่วยการเรียน</option>
+            <option value="1">หน่วยที่ 1</option>
+            <option value="2">หน่วยที่ 2</option>
+            <option value="3">หน่วยที่ 3</option>
+            <option value="4">หน่วยที่ 4</option>
+            <option value="5">หน่วยที่ 5</option>
+          </select>
+          <button class="shorts-icon-btn all-shorts-close-btn" onclick="closeAllShortsModal()" style="background:#27272A; color:white;" aria-label="ปิด"><span class="svg-ico" data-svg="x" data-size="16"></span></button>
+        </div>
+      </div>
+      <div id="allShortsGridContainer" class="all-shorts-grid"></div>
+      <div id="allShortsLoadMoreWrap" class="hidden" style="text-align:center; margin-top:14px;">
+        <button class="btn btn-outline" style="background:#27272A; color:#F4F4F5; border-color:#3F3F46;" onclick="loadMoreAllShorts()">โหลดคลิปเพิ่มเติม</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Universal Video Share Sheet (External Apps + In-App Recipients) -->
+  <div class="modal-backdrop hidden" id="shortShareModal" role="dialog" aria-modal="true" style="z-index: 390;" onclick="if(event.target === this) closeShortShareModal()">
+    <div class="modal-panel" style="max-width: 510px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="font-size:1.12rem; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:8px;">
+          <span class="svg-ico" data-svg="share2" data-size="19" style="color:#4F46E5;"></span> แชร์คลิปวิดีโอ
+        </h3>
+        <button type="button" class="btn btn-outline" style="min-height:32px; width:32px; padding:0; border-radius:50%;" onclick="closeShortShareModal()" aria-label="ปิด">
+          <span class="svg-ico" data-svg="x" data-size="16"></span>
+        </button>
+      </div>
+
+      <div class="share-preview-strip">
+        <div id="sharePreviewThumbWrap" class="share-preview-thumb" style="display:flex; align-items:center; justify-content:center; color:#FFFFFF;">
+          <span class="svg-ico" data-svg="film" data-size="20"></span>
+        </div>
+        <div style="flex:1; min-width:0;">
+          <div id="sharePreviewTitle" style="font-weight:800; font-size:0.92rem; color:#0F172A; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">ชื่อคลิปวิดีโอ</div>
+          <div id="sharePreviewMeta" style="font-size:0.78rem; color:#64748B; margin-top:3px;">HelloCode Shorts</div>
+        </div>
+      </div>
+
+      <div class="share-section-label">
+        <span style="display:flex; align-items:center; gap:5px;">
+          <span class="svg-ico" data-svg="users" data-size="15" style="color:#4F46E5;"></span> ส่งให้ผู้รับในระบบ
+        </span>
+        <input type="text" id="shareRecipientSearch" class="input-field share-recipient-search" placeholder="ค้นหาผู้รับ..." oninput="renderShareRecipientsList()">
+      </div>
+
+      <div id="shareRecipientsList" class="share-recipients-row"></div>
+
+      <div id="shareSendSelectedBar" class="hidden" style="display:flex; gap:8px; align-items:center; background:#EEF2FF; border:1px solid #C7D2FE; border-radius:12px; padding:8px 10px; margin:6px 0 14px;">
+        <input type="text" id="shareRecipientNote" class="input-field share-note-input" placeholder="เพิ่มข้อความถึงผู้รับ...">
+        <button type="button" class="btn btn-primary" style="min-height:36px; padding:6px 14px; font-size:0.82rem;" onclick="sendShortToSelectedRecipients()">
+          <span class="svg-ico" data-svg="send" data-size="14"></span> ส่ง <span id="shareSelectedCountBadge" class="teacher-tab-count" style="background:rgba(255,255,255,0.22); color:#FFFFFF;">0</span>
+        </button>
+      </div>
+
+      <div class="share-section-label" style="margin-top:6px;">
+        <span style="display:flex; align-items:center; gap:5px;">
+          <span class="svg-ico" data-svg="externalLink" data-size="15" style="color:#0EA5E9;"></span> แชร์ไปยังแอปภายนอก
+        </span>
+      </div>
+
+      <button type="button" class="btn btn-success" id="btnShareNativeFile" onclick="shareShortNativeFile()" style="width:100%; margin-bottom:10px; justify-content:center;">
+        <span class="svg-ico" data-svg="share2" data-size="16"></span> แชร์ไฟล์วิดีโอจริงผ่านระบบ
+      </button>
+
+      <div class="share-apps-grid" id="shareAppsGrid">
+        <button type="button" class="share-app-btn" onclick="downloadShortVideoFile()">
+          <span class="share-app-circle" style="background:#059669;"><span class="svg-ico" data-svg="download" data-size="18"></span></span>
+          <span>โหลดไฟล์วิดีโอ</span>
+        </button>
+        <button type="button" class="share-app-btn" onclick="shareShortToExternalApp('line')">
+          <span class="share-app-circle" style="background:#06C755;"><span class="svg-ico" data-svg="messageCircle" data-size="18"></span></span>
+          <span>LINE</span>
+        </button>
+        <button type="button" class="share-app-btn" onclick="shareShortToExternalApp('facebook')">
+          <span class="share-app-circle" style="background:#1877F2;"><span class="svg-ico" data-svg="globe" data-size="18"></span></span>
+          <span>Facebook</span>
+        </button>
+        <button type="button" class="share-app-btn" onclick="shareShortToExternalApp('messenger')">
+          <span class="share-app-circle" style="background:#0099FF;"><span class="svg-ico" data-svg="messageSquare" data-size="18"></span></span>
+          <span>Messenger</span>
+        </button>
+        <button type="button" class="share-app-btn" onclick="shareShortToExternalApp('whatsapp')">
+          <span class="share-app-circle" style="background:#25D366;"><span class="svg-ico" data-svg="send" data-size="18"></span></span>
+          <span>WhatsApp</span>
+        </button>
+        <button type="button" class="share-app-btn" onclick="shareShortToExternalApp('telegram')">
+          <span class="share-app-circle" style="background:#229ED9;"><span class="svg-ico" data-svg="send" data-size="18"></span></span>
+          <span>Telegram</span>
+        </button>
+        <button type="button" class="share-app-btn" onclick="shareShortToExternalApp('x')">
+          <span class="share-app-circle" style="background:#0F172A;"><span class="svg-ico" data-svg="share2" data-size="18"></span></span>
+          <span>X</span>
+        </button>
+        <button type="button" class="share-app-btn" onclick="shareShortToExternalApp('email')">
+          <span class="share-app-circle" style="background:#EA580C;"><span class="svg-ico" data-svg="mail" data-size="18"></span></span>
+          <span>Email</span>
+        </button>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center; padding-top:10px; border-top:1px solid #E2E8F0;">
+        <input type="text" id="shareLinkUrlInput" class="input-field share-link-input" readonly>
+        <button type="button" class="btn btn-outline" style="min-height:36px; padding:6px 14px; font-size:0.8rem;" onclick="copyShareModalLink()">
+          <span class="svg-ico" data-svg="copy" data-size="15"></span> คัดลอกลิงก์
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Reusable Confirmation Dialog -->
+  <div class="modal-backdrop hidden" id="confirmModal" role="dialog" aria-modal="true" style="z-index: 450;">
+    <div class="modal-panel" style="max-width: 400px;">
+      <h3 id="confirmModalTitle" style="font-size:1.1rem; font-weight:800; color:#0F172A; margin-bottom:6px;">ยืนยันการดำเนินการ</h3>
+      <p id="confirmModalMessage" style="font-size:0.88rem; color:#475569; line-height:1.6; margin-bottom:14px;"></p>
+      <div id="confirmModalInputWrap" class="hidden" style="margin-bottom:14px;">
+        <label id="confirmModalInputLabel" style="display:block; font-size:0.8rem; font-weight:700; color:#334155; margin-bottom:4px;">รหัสยืนยันสิทธิ์สถาบัน (Admin Setup Code):</label>
+        <div class="password-wrap">
+          <input type="password" id="confirmModalInput" class="input-field" placeholder="กรอกรหัสยืนยันสิทธิ์สถาบัน" autocomplete="off" style="margin-bottom:0;">
+          <button type="button" class="password-eye-btn" onclick="togglePasswordField('confirmModalInput', this)"><span class="svg-ico" data-svg="eye" data-size="16"></span></button>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn btn-outline" id="confirmModalCancel">ยกเลิก</button>
+        <button class="btn btn-danger" id="confirmModalOk">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Profile Picture Crop & Preview -->
+  <div class="modal-backdrop hidden" id="avatarCropModal" role="dialog" aria-modal="true" style="z-index: 360;" onclick="if(event.target === this) closeAvatarCropModal()">
+    <div class="modal-panel" style="max-width: 440px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="font-size:1.12rem; font-weight:800; color:#0F172A; display:flex; align-items:center; gap:7px;">
+          <span class="svg-ico" data-svg="camera" data-size="18" style="color:#4F46E5;"></span> ปรับตำแหน่งรูปโปรไฟล์
+        </h3>
+        <button type="button" class="btn btn-outline" style="min-height:32px; width:32px; padding:0; border-radius:50%;" onclick="closeAvatarCropModal()" aria-label="ปิด"><span class="svg-ico" data-svg="x" data-size="16"></span></button>
+      </div>
+
+      <div class="avatar-crop-stage">
+        <div class="avatar-crop-circle-frame" id="avatarCropFrame">
+          <canvas id="avatarCropCanvas" width="240" height="240"></canvas>
+        </div>
+
+        <div style="width:100%; max-width:300px; display:flex; align-items:center; gap:10px;">
+          <span style="font-size:0.8rem; font-weight:700; color:#475569; white-space:nowrap;">ซูม: <span id="avatarZoomLabel">1.0x</span></span>
+          <input type="range" id="avatarZoomSlider" class="slider-ui" min="1" max="3" step="0.05" value="1" oninput="updateAvatarCropZoom(this.value)">
+        </div>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+          <button type="button" class="btn btn-outline" style="min-height:36px; padding:5px 12px; font-size:0.8rem;" onclick="rotateAvatarCrop()">
+            <span class="svg-ico" data-svg="rotateCw" data-size="14"></span> หมุน 90°
+          </button>
+          <button type="button" class="btn btn-outline" style="min-height:36px; padding:5px 12px; font-size:0.8rem;" onclick="resetAvatarCropPosition()">
+            <span class="svg-ico" data-svg="target" data-size="14"></span> จัดกึ่งกลาง
+          </button>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px; border-top:1px solid #E2E8F0; padding-top:12px;">
+        <button type="button" class="btn btn-outline" onclick="closeAvatarCropModal()">ยกเลิก</button>
+        <button type="button" class="btn btn-primary" onclick="confirmSaveAvatarCrop()">
+          <span class="svg-ico" data-svg="check" data-size="16"></span> บันทึกรูปโปรไฟล์
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Browser & Thai Voice Compatibility Modal (Desktop: Microsoft Edge / Mobile: Chrome & Google App) -->
+  <div class="modal-backdrop hidden" id="edgeEnforceModal" role="dialog" aria-modal="true">
+    <div class="modal-panel edge-enforce-panel" style="text-align: center; max-width: 420px;">
+      <div id="edgeModalIconWrap" style="margin: 0 auto 10px; display:inline-flex; align-items:center; justify-content:center; width:56px; height:56px; border-radius:16px; background:#EEF2FF; color:#4F46E5;"><span class="svg-ico" data-svg="globe" data-size="28"></span></div>
+      <h3 id="edgeModalTitle" style="color: #1E293B; margin-bottom: 8px; line-height: 1.35;">แนะนำให้เปิดใน Microsoft Edge</h3>
+      <p id="edgeModalDesc" style="font-size: 0.88rem; color: #475569; line-height: 1.6; margin-bottom: 16px;">
+        เพื่อให้เสียงบรรยายภาษาไทยทำงานได้อย่างคมชัด แนะนำให้เปิดผ่าน <b>Microsoft Edge</b>
+      </p>
+      <div id="edgeDesktopActions">
+        <button type="button" class="btn btn-primary" style="width: 100%; margin-bottom: 8px;" onclick="openInMicrosoftEdge()">
+          <span class="svg-ico" data-svg="externalLink" data-size="16"></span> เปิดใน Microsoft Edge ทันที
+        </button>
+      </div>
+      <div id="edgeMobileActions" class="edge-mobile-actions hidden">
+        <button type="button" class="btn btn-primary" style="width: 100%;" onclick="openInMobileChrome()">
+          <span class="svg-ico" data-svg="externalLink" data-size="16"></span> เปิดใน Google Chrome ทันที
+        </button>
+        <button type="button" class="btn btn-outline" style="width: 100%;" onclick="openInMobileGoogle()">
+          <span class="svg-ico" data-svg="copy" data-size="16"></span> เปิดในแอป Google / คัดลอกลิงก์
+        </button>
+      </div>
+      <button type="button" class="btn btn-outline" style="width: 100%; font-size: 0.82rem;" onclick="dismissEdgeModal()">
+        ดำเนินการต่อในเบราว์เซอร์นี้
+      </button>
+    </div>
+  </div>
+
+  <!-- International 5-Column Footer -->
+  <footer class="site-footer" id="siteFooter">
+    <div class="site-footer-inner">
+      <div class="footer-grid-5">
+        <div class="footer-col">
+          <h4><span class="svg-ico" data-svg="bookOpen" data-size="15" style="color:#4F46E5;"></span> หลักสูตรภาษา C</h4>
+          <ul>
+            <li><button type="button" class="footer-link" onclick="navigateFooterUnit(1)">หน่วยที่ 1 พื้นฐานการเขียนโปรแกรม</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterUnit(2)">หน่วยที่ 2 โครงสร้างภาษา C</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterUnit(3)">หน่วยที่ 3 คำสั่งเงื่อนไข</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterUnit(4)">หน่วยที่ 4 คำสั่งวนซ้ำ</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterUnit(5)">หน่วยที่ 5 อาร์เรย์และสตริง</button></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4><span class="svg-ico" data-svg="layers" data-size="15" style="color:#0EA5E9;"></span> สื่อและเครื่องมือ</h4>
+          <ul>
+            <li><button type="button" class="footer-link" onclick="navigateFooterTarget('shorts')">คลิปสั้น Shorts</button></li>
+            <li><button type="button" class="footer-link" onclick="resumeLastLearningPoint()">ห้องทดลองมินิเกม 25 บทเรียน</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterTarget('voice')">เสียงบรรยายภาษาไทย</button></li>
+            <li><button type="button" class="footer-link" onclick="switchNav('kahoot')">Kahoot แข่งสด</button></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4><span class="svg-ico" data-svg="user" data-size="15" style="color:#10B981;"></span> บัญชีและสถิติ</h4>
+          <ul>
+            <li><button type="button" class="footer-link" onclick="switchNav('account')">บัญชีของฉัน</button></li>
+            <li><button type="button" class="footer-link" onclick="switchNav('analytics')">รายงานผลการเรียน</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterAccountTab('liked')">คลิปที่กดถูกใจ</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterAccountTab('history')">เหรียญความสำเร็จ</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterTarget('quests')">ภารกิจสะสม XP</button></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4><span class="svg-ico" data-svg="shield" data-size="15" style="color:#7C3AED;"></span> สำหรับครูผู้สอน</h4>
+          <ul>
+            <li><button type="button" class="footer-link" onclick="switchNav('teacher')">แผงควบคุมครูผู้สอน</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterTeacherPanel('teacherShortsPanelBox')">จัดการคลังคลิป Shorts</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterTeacherPanel('teacherQuestBuilderPanel')">สร้างภารกิจและรางวัล</button></li>
+            <li><button type="button" class="footer-link" onclick="navigateFooterTeacherPanel('teacherKahootMonitorPanel')">มอนิเตอร์ Kahoot สด</button></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4><span class="svg-ico" data-svg="info" data-size="15" style="color:#F59E0B;"></span> เกี่ยวกับระบบ</h4>
+          <ul>
+            <li><button type="button" class="footer-link" onclick="showPlatformInfoToast('about')">เกี่ยวกับ HelloCode</button></li>
+            <li><button type="button" class="footer-link" onclick="showPlatformInfoToast('sequential')">เส้นทางการเรียนรู้</button></li>
+            <li><button type="button" class="footer-link" onclick="showPlatformInfoToast('guide')">เกี่ยวกับการสะสม XP</button></li>
+            <li><button type="button" class="footer-link" onclick="showPlatformInfoToast('privacy')">นโยบายความเป็นส่วนตัว</button></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-lang-bar">
+        <div class="footer-lang-pill">
+          <span class="svg-ico" data-svg="globe" data-size="15" style="color:#4F46E5;"></span>
+          <span>TH · ภาษาไทย</span>
+        </div>
+      </div>
+
+      <hr class="footer-divider">
+
+      <div class="footer-bottom-center">
+        <p>สื่อการเรียนรู้เชิงโต้ตอบรายวิชาการเขียนโปรแกรมภาษา C</p>
+        <p style="font-weight:700; color:#334155; margin-top:4px;">Copyright &copy; 2026 HelloCode. All rights reserved.</p>
+        <div class="footer-tech-badges">
+          <span class="footer-tech-chip"><span class="svg-ico" data-svg="code" data-size="13" style="color:#4F46E5;"></span> C Interactive Labs</span>
+          <span class="footer-tech-chip"><span class="svg-ico" data-svg="film" data-size="13" style="color:#EF4444;"></span> 480p Shorts</span>
+          <span class="footer-tech-chip"><span class="svg-ico" data-svg="mic" data-size="13" style="color:#7C3AED;"></span> Web Speech TH</span>
+          <span class="footer-tech-chip"><span class="svg-ico" data-svg="zap" data-size="13" style="color:#0EA5E9;"></span> WebRTC Kahoot</span>
+          <span class="footer-tech-chip"><span class="svg-ico" data-svg="trophy" data-size="13" style="color:#D97706;"></span> XP &amp; Quest Engine</span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Mobile Bottom Navigation Bar (<= 767px, Symmetric 5-Slot Role-Adaptive with Center Shorts Orb) -->
+  <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="แถบนำทางหลักบนมือถือ">
+    <button class="m-nav-btn active" id="mNavLearn" onclick="switchNav('learn')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>หน้าหลัก</span>
+    </button>
+    <button class="m-nav-btn" id="mNavKahoot" onclick="switchNav('kahoot')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span>Kahoot</span>
+    </button>
+    <button class="m-nav-btn m-nav-shorts-center" id="mNavShorts" onclick="openMobileShortsHub()" aria-label="ดูคลิปสั้น Shorts">
+      <span class="m-nav-shorts-orb" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path d="M17.77 10.32l-1.2-.5L18 9.06a3.74 3.74 0 0 0-3.5-6.62L6 6.94a3.74 3.74 0 0 0 .23 6.74l1.2.49L6 14.93a3.75 3.75 0 0 0 3.5 6.63l8.5-4.5a3.74 3.74 0 0 0-.23-6.74z" fill="rgba(255,255,255,0.22)" stroke="#FFFFFF" stroke-width="1.6"/>
+          <polygon points="10 15.2 15.6 12 10 8.8 10 15.2" fill="#FFFFFF"/>
+        </svg>
+      </span>
+      <span class="m-nav-shorts-label">Shorts</span>
+    </button>
+    <button class="m-nav-btn" id="mNavAnalytics" onclick="switchNav('analytics')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      <span>ผลการเรียน</span>
+    </button>
+    <button class="m-nav-btn teacher-tab hidden" id="mNavTeacher" onclick="switchNav('teacher')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span>แผงครู</span>
+    </button>
+    <button class="m-nav-btn" id="mNavAccount" onclick="switchNav('account')">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span>บัญชี</span>
+    </button>
+  </nav>
+
+  <!-- Firebase SDK v10 (compat) + แยกการตั้งค่าใน js/firebase-config.js -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <script src="js/firebase-config.js"></script>
+  <script src="js/curriculum-data.js"></script>
+  <script src="js/c-simulator.js"></script>
+  <script src="js/kahoot-ai.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
