@@ -1427,6 +1427,7 @@ const DataService = {
           cloudRealtimeState.usersMap = nextMap;
           if (typeof renderTeacherReportTable === 'function') renderTeacherReportTable();
           if (typeof updateTeacherKpisAndBadges === 'function') updateTeacherKpisAndBadges();
+          if (typeof renderTop5Leaderboard === 'function') renderTop5Leaderboard();
         }, (err) => {
           console.warn("subscribeAllStudents snapshot error:", err);
         });
@@ -1441,6 +1442,7 @@ const DataService = {
           nextMap[doc.id] = normalizeUserRecord({ uid: doc.id, ...doc.data() });
         });
         cloudRealtimeState.usersMap = nextMap;
+        if (typeof renderTop5Leaderboard === 'function') renderTop5Leaderboard();
         return nextMap;
       } catch (err) {
         console.warn("Cloud fetchAllUsers error:", err);
@@ -2263,7 +2265,15 @@ const DataService = {
     },
     getTopLeaderboard(limit = 5) {
       if (DataService.Cloud.isCloudActive()) {
-        return (cloudRealtimeState.topLeaderboard || []).slice(0, limit);
+        const fromLb = (cloudRealtimeState.topLeaderboard || [])
+          .filter(u => u && u.role !== 'teacher');
+        if (fromLb.length > 0) {
+          return fromLb.slice(0, limit);
+        }
+        return Object.values(cloudRealtimeState.usersMap || {})
+          .filter(u => u && u.role !== 'teacher')
+          .sort((a, b) => (b.xp || 0) - (a.xp || 0))
+          .slice(0, limit);
       }
       return Object.values(this.getAll())
         .map(u => normalizeUserRecord({ ...u }))
@@ -3332,6 +3342,7 @@ function applyAuthenticatedUserSession(profile, options = {}) {
       }
     });
     DataService.Cloud.subscribeSharedInbox(currentUser.uid);
+    DataService.Cloud.subscribeTopLeaderboard();
     if (currentUser.role === 'teacher') {
       DataService.Cloud.subscribeAllStudents();
     }
@@ -7158,7 +7169,7 @@ function renderTeacherQuestsManageList() {
 function renderTop5Leaderboard() {
   const box = document.getElementById("homeTop5LeaderboardList");
   if (!box) return;
-  const top = DataService.Users.getTopLeaderboard(5);
+  const top = DataService.Users.getTopLeaderboard(5).filter(u => u && u.role !== 'teacher');
   if (top.length === 0) {
     box.innerHTML = `
       <div style="text-align:center; padding:18px; color:#64748B; font-size:0.84rem; background:#F8FAFC; border-radius:12px; border:1px dashed #CBD5E1; margin-top:8px;">
@@ -7170,7 +7181,7 @@ function renderTop5Leaderboard() {
   const rankColors = ["#D97706", "#64748B", "#B45309", "#4338CA", "#4338CA"];
   const rankBgs = ["#FEF3C7", "#E2E8F0", "#FFEDD5", "#EEF2FF", "#EEF2FF"];
   box.innerHTML = top.map((u, idx) => {
-    const isMe = currentUser.isLoggedIn && (
+    const isMe = currentUser.isLoggedIn && currentUser.role !== 'teacher' && (
       (currentUser.uid && u.uid && currentUser.uid === u.uid) ||
       (u.email && currentUser.email && currentUser.email.toLowerCase() === u.email.toLowerCase())
     );

@@ -3327,7 +3327,8 @@ body.shorts-player-open #mobileBottomNav {
     align-items: center;
   }
   .kahoot-live-header .timer-badge { justify-self: end; }
-  .topic-navigation-bar { grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px; }
+  .topic-navigation-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 8px; padding: 10px; }
+  .topic-nav-btn { min-width: 0; white-space: normal; line-height: 1.3; text-align: center; padding: 8px 10px; font-size: 0.8rem; gap: 5px; }
   #topicIndicatorText { grid-column: span 2; order: -1; text-align: center; }
 
   /* 4. Streamlined Study View + Sticky 3-Tab Switcher + Mini-Game Fixes */
